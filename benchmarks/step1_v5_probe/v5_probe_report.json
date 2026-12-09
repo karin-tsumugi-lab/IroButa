@@ -1,0 +1,946 @@
+{
+  "gpu_name": "Tesla T4",
+  "gpu_total_mib": 14912.7,
+  "torch_version": "2.14.1+cu130",
+  "available_precisions": [
+    "fp32",
+    "bf16"
+  ],
+  "default_rf_steps": 40,
+  "default_meanflow_steps": 4,
+  "model_repo": {
+    "repo_id": "Aratako/Irodori-TTS-v5-Small",
+    "sha": "c3d7e80b0a139367c55c366b1b66106fed10ba06",
+    "files": [
+      ".gitattributes",
+      "README.md",
+      "architecture.svg",
+      "model.safetensors",
+      "samples/clone_1.wav",
+      "samples/clone_2.wav",
+      "samples/clone_ref1.wav",
+      "samples/clone_ref2.wav",
+      "samples/combined_1.wav",
+      "samples/combined_2.wav",
+      "samples/continuation_1.wav",
+      "samples/continuation_prefix.wav",
+      "samples/design_1.wav",
+      "samples/design_2.wav",
+      "samples/design_3.wav",
+      "samples/long_1.wav",
+      "samples/tag_1_plain.wav",
+      "samples/tag_1_tagged.wav",
+      "samples/tag_2.wav",
+      "samples/tag_3.wav",
+      "samples/tag_4.wav",
+      "tokenizer/tokenizer.json",
+      "tokenizer/tokenizer_config.json"
+    ]
+  },
+  "codec_repo": {
+    "repo_id": "Aratako/Semantic-DACVAE-Japanese-32dim",
+    "sha": "47376ee24834d7a05a48ebabfe3cde29b3c5e214",
+    "files": [
+      ".gitattributes",
+      "README.md",
+      "weights.pth"
+    ]
+  },
+  "checkpoint_path": "/root/.cache/huggingface/hub/models--Aratako--Irodori-TTS-v5-Small/snapshots/c3d7e80b0a139367c55c366b1b66106fed10ba06/model.safetensors",
+  "safetensors_key_counts": {
+    "model.safetensors": 1027
+  },
+  "text_related_keys_sample": [
+    [
+      "pretrained_caption_backbone.backbone.embeddings.tok_embeddings.weight",
+      [
+        102414,
+        768
+      ]
+    ],
+    [
+      "pretrained_text_backbone.backbone.embeddings.tok_embeddings.weight",
+      [
+        102414,
+        768
+      ]
+    ],
+    [
+      "text_encoder.projector.bias",
+      [
+        512
+      ]
+    ],
+    [
+      "text_encoder.projector.weight",
+      [
+        512,
+        768
+      ]
+    ],
+    [
+      "text_encoder.residual_down.bias",
+      null
+    ],
+    [
+      "text_encoder.residual_down.weight",
+      null
+    ],
+    [
+      "text_encoder.residual_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "text_encoder.residual_up.bias",
+      null
+    ],
+    [
+      "text_encoder.residual_up.weight",
+      null
+    ],
+    [
+      "text_norm.weight",
+      [
+        512
+      ]
+    ]
+  ],
+  "caption_related_keys_sample": [
+    [
+      "blocks.0.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.0.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.0.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.0.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.1.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.1.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.1.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.1.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.10.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.10.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.10.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.10.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.11.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.11.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.11.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.11.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.2.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.2.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.2.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.2.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.3.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.3.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.3.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.3.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.4.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.4.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.4.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.4.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.5.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.5.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.5.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.5.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.6.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.6.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.6.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.6.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "blocks.7.attention.wk_style.weight",
+      null
+    ],
+    [
+      "blocks.7.attention.wk_voice.weight",
+      null
+    ],
+    [
+      "blocks.7.attention.wv_style.weight",
+      null
+    ],
+    [
+      "blocks.7.attention.wv_voice.weight",
+      null
+    ],
+    [
+      "caption_encoder.projector.bias",
+      [
+        512
+      ]
+    ],
+    [
+      "caption_encoder.projector.weight",
+      [
+        512,
+        768
+      ]
+    ],
+    [
+      "caption_encoder.residual_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "caption_norm.weight",
+      [
+        512
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.embeddings.norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.embeddings.tok_embeddings.weight",
+      [
+        102414,
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.final_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.0.mlp_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.1.attn_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.1.mlp_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.10.attn_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.10.mlp_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.11.attn_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.11.mlp_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.12.attn_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.12.mlp_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.13.attn_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.13.mlp_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.14.attn_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.layers.14.mlp_norm.weight",
+      [
+        768
+      ]
+    ]
+  ],
+  "top_level_proj_norm_keys": [
+    [
+      "caption_encoder.projector.bias",
+      [
+        512
+      ]
+    ],
+    [
+      "caption_encoder.projector.weight",
+      [
+        512,
+        768
+      ]
+    ],
+    [
+      "caption_encoder.residual_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "caption_norm.weight",
+      [
+        512
+      ]
+    ],
+    [
+      "duration_predictor.scope_rate_norm.weight",
+      [
+        1024
+      ]
+    ],
+    [
+      "duration_predictor.scope_rate_out_proj.bias",
+      [
+        1
+      ]
+    ],
+    [
+      "duration_predictor.scope_rate_out_proj.weight",
+      [
+        1,
+        1024
+      ]
+    ],
+    [
+      "duration_predictor.token_input_proj.bias",
+      [
+        1024
+      ]
+    ],
+    [
+      "duration_predictor.token_input_proj.weight",
+      [
+        1024,
+        512
+      ]
+    ],
+    [
+      "duration_predictor.token_out_norm.weight",
+      [
+        1024
+      ]
+    ],
+    [
+      "duration_predictor.token_out_proj.bias",
+      [
+        1
+      ]
+    ],
+    [
+      "duration_predictor.token_out_proj.weight",
+      [
+        1,
+        1024
+      ]
+    ],
+    [
+      "duration_predictor.unit_out_norm.weight",
+      [
+        1024
+      ]
+    ],
+    [
+      "duration_predictor.unit_out_proj.bias",
+      [
+        1
+      ]
+    ],
+    [
+      "duration_predictor.unit_out_proj.weight",
+      [
+        1,
+        1024
+      ]
+    ],
+    [
+      "in_proj.bias",
+      [
+        1280
+      ]
+    ],
+    [
+      "in_proj.weight",
+      [
+        1280,
+        32
+      ]
+    ],
+    [
+      "out_norm.weight",
+      [
+        1280
+      ]
+    ],
+    [
+      "out_proj.bias",
+      [
+        32
+      ]
+    ],
+    [
+      "out_proj.weight",
+      [
+        32,
+        1280
+      ]
+    ],
+    [
+      "prefix_encoder.in_proj.bias",
+      [
+        768
+      ]
+    ],
+    [
+      "prefix_encoder.in_proj.weight",
+      [
+        768,
+        128
+      ]
+    ],
+    [
+      "prefix_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.embeddings.norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_caption_backbone.backbone.final_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_text_backbone.backbone.embeddings.norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "pretrained_text_backbone.backbone.final_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "speaker_encoder.in_proj.bias",
+      [
+        768
+      ]
+    ],
+    [
+      "speaker_encoder.in_proj.weight",
+      [
+        768,
+        128
+      ]
+    ],
+    [
+      "speaker_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "style_encoder.projector.bias",
+      [
+        512
+      ]
+    ],
+    [
+      "style_encoder.projector.weight",
+      [
+        512,
+        768
+      ]
+    ],
+    [
+      "style_encoder.residual_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "style_norm.weight",
+      [
+        512
+      ]
+    ],
+    [
+      "text_encoder.projector.bias",
+      [
+        512
+      ]
+    ],
+    [
+      "text_encoder.projector.weight",
+      [
+        512,
+        768
+      ]
+    ],
+    [
+      "text_encoder.residual_norm.weight",
+      [
+        768
+      ]
+    ],
+    [
+      "text_norm.weight",
+      [
+        512
+      ]
+    ]
+  ],
+  "runtime_attrs": [
+    "caption_tokenizer",
+    "codec",
+    "codec_device",
+    "defaults",
+    "from_key",
+    "is_meanflow",
+    "key",
+    "model",
+    "model_cfg",
+    "model_device",
+    "synthesize",
+    "synthesize_batch",
+    "tokenizer",
+    "train_cfg",
+    "unload",
+    "watermarker"
+  ],
+  "model_class": "TextToLatentRFDiT",
+  "model_children": {
+    "pretrained_text_backbone": "PretrainedTextBackbone",
+    "text_encoder": "PretrainedConditionProjector",
+    "caption_encoder": "PretrainedConditionProjector",
+    "caption_norm": "RMSNorm",
+    "speaker_encoder": "LatentEncoder",
+    "text_norm": "RMSNorm",
+    "speaker_norm": "RMSNorm",
+    "duration_predictor": "DurationPredictor",
+    "cond_module": "Sequential",
+    "in_proj": "Linear",
+    "blocks": "ModuleList",
+    "out_norm": "RMSNorm",
+    "out_proj": "Linear",
+    "pretrained_caption_backbone": "PretrainedTextBackbone",
+    "style_encoder": "PretrainedConditionProjector",
+    "style_norm": "RMSNorm",
+    "prefix_encoder": "LatentEncoder",
+    "prefix_norm": "RMSNorm"
+  },
+  "model_total_params": 1186935331,
+  "tokenizers": {
+    "caption_tokenizer": {
+      "type": "PretrainedTextTokenizer",
+      "vocab_size": 102400,
+      "len": 102414,
+      "added_tokens": [
+        "<unk>",
+        "<s>",
+        "</s>",
+        "<pad>",
+        "<sep>",
+        "<mask>",
+        "<cls>",
+        "<|system|>",
+        "<|assistant|>",
+        "<|user|>",
+        "<|available_tools|>",
+        "<|tool_calls|>",
+        "<|tool_results|>",
+        "<|code|>",
+        "<|file|>",
+        "<|prefix|>",
+        "<|suffix|>",
+        "<|middle|>",
+        "<whisper>",
+        "</whisper>",
+        "<emphasis>",
+        "</emphasis>",
+        "<soft>",
+        "</soft>",
+        "<fast>",
+        "</fast>",
+        "<slow>",
+        "</slow>",
+        "<stress>",
+        "</stress>",
+        "<forceful>",
+        "</forceful>"
+      ],
+      "num_added_tokens": 32,
+      "name_or_path": "/root/.cache/huggingface/hub/models--Aratako--Irodori-TTS-v5-Small/snapshots/c3d7e80b0a139367c55c366b1b66106fed10ba06/tokenizer"
+    },
+    "tokenizer": {
+      "type": "PretrainedTextTokenizer",
+      "vocab_size": 102400,
+      "len": 102414,
+      "added_tokens": [
+        "<unk>",
+        "<s>",
+        "</s>",
+        "<pad>",
+        "<sep>",
+        "<mask>",
+        "<cls>",
+        "<|system|>",
+        "<|assistant|>",
+        "<|user|>",
+        "<|available_tools|>",
+        "<|tool_calls|>",
+        "<|tool_results|>",
+        "<|code|>",
+        "<|file|>",
+        "<|prefix|>",
+        "<|suffix|>",
+        "<|middle|>",
+        "<whisper>",
+        "</whisper>",
+        "<emphasis>",
+        "</emphasis>",
+        "<soft>",
+        "</soft>",
+        "<fast>",
+        "</fast>",
+        "<slow>",
+        "</slow>",
+        "<stress>",
+        "</stress>",
+        "<forceful>",
+        "</forceful>"
+      ],
+      "num_added_tokens": 32,
+      "name_or_path": "/root/.cache/huggingface/hub/models--Aratako--Irodori-TTS-v5-Small/snapshots/c3d7e80b0a139367c55c366b1b66106fed10ba06/tokenizer"
+    }
+  },
+  "model_structure": {
+    "pretrained_text_backbone": {
+      "class": "PretrainedTextBackbone",
+      "params": 314622720,
+      "children": {
+        "backbone": "ModernBertModel"
+      }
+    },
+    "text_encoder": {
+      "class": "PretrainedConditionProjector",
+      "params": 1706752,
+      "children": {
+        "projector": "Linear",
+        "residual_norm": "RMSNorm",
+        "residual_up": "Linear",
+        "residual_down": "Linear",
+        "residual_dropout": "Dropout"
+      }
+    },
+    "caption_encoder": {
+      "class": "PretrainedConditionProjector",
+      "params": 1706752,
+      "children": {
+        "projector": "Linear",
+        "residual_norm": "RMSNorm",
+        "residual_up": "Linear",
+        "residual_down": "Linear",
+        "residual_dropout": "Dropout"
+      }
+    },
+    "caption_norm": {
+      "class": "RMSNorm",
+      "params": 512,
+      "children": {}
+    },
+    "speaker_encoder": {
+      "class": "LatentEncoder",
+      "params": 60506880,
+      "children": {
+        "in_proj": "Linear",
+        "blocks": "ModuleList"
+      }
+    },
+    "text_norm": {
+      "class": "RMSNorm",
+      "params": 512,
+      "children": {}
+    },
+    "speaker_norm": {
+      "class": "RMSNorm",
+      "params": 768,
+      "children": {}
+    },
+    "duration_predictor": {
+      "class": "DurationPredictor",
+      "params": 26496771,
+      "children": {
+        "token_input_proj": "Linear",
+        "token_blocks": "ModuleList",
+        "token_out_norm": "RMSNorm",
+        "token_out_proj": "Linear",
+        "scope_rate_norm": "RMSNorm",
+        "scope_rate_out_proj": "Linear",
+        "unit_out_norm": "RMSNorm",
+        "unit_out_proj": "Linear"
+      }
+    },
+    "cond_module": {
+      "class": "Sequential",
+      "params": 7208960,
+      "children": {
+        "0": "Linear",
+        "1": "SiLU",
+        "2": "Linear",
+        "3": "SiLU",
+        "4": "Linear"
+      }
+    },
+    "in_proj": {
+      "class": "Linear",
+      "params": 42240,
+      "children": {}
+    },
+    "blocks": {
+      "class": "ModuleList",
+      "params": 397762560,
+      "children": {
+        "0": "DiffusionBlock",
+        "1": "DiffusionBlock",
+        "2": "DiffusionBlock",
+        "3": "DiffusionBlock",
+        "4": "DiffusionBlock",
+        "5": "DiffusionBlock",
+        "6": "DiffusionBlock",
+        "7": "DiffusionBlock",
+        "8": "DiffusionBlock",
+        "9": "DiffusionBlock",
+        "10": "DiffusionBlock",
+        "11": "DiffusionBlock"
+      }
+    },
+    "out_norm": {
+      "class": "RMSNorm",
+      "params": 1280,
+      "children": {}
+    },
+    "out_proj": {
+      "class": "Linear",
+      "params": 40992,
+      "children": {}
+    },
+    "pretrained_caption_backbone": {
+      "class": "PretrainedTextBackbone",
+      "params": 314622720,
+      "children": {
+        "backbone": "ModernBertModel"
+      }
+    },
+    "style_encoder": {
+      "class": "PretrainedConditionProjector",
+      "params": 1706752,
+      "children": {
+        "projector": "Linear",
+        "residual_norm": "RMSNorm",
+        "residual_up": "Linear",
+        "residual_down": "Linear",
+        "residual_dropout": "Dropout"
+      }
+    },
+    "style_norm": {
+      "class": "RMSNorm",
+      "params": 512,
+      "children": {}
+    },
+    "prefix_encoder": {
+      "class": "LatentEncoder",
+      "params": 60506880,
+      "children": {
+        "in_proj": "Linear",
+        "blocks": "ModuleList"
+      }
+    },
+    "prefix_norm": {
+      "class": "RMSNorm",
+      "params": 768,
+      "children": {}
+    }
+  },
+  "result_attrs": [
+    "audio",
+    "audios",
+    "messages",
+    "sample_rate",
+    "stage_timings",
+    "total_to_decode",
+    "used_seed"
+  ],
+  "vram_benchmark": {
+    "fp32": {
+      "load_sec": 25.32,
+      "load_alloc_mib": 4539.4,
+      "load_reserved_mib": 4698.0,
+      "gen_sec": 16.62,
+      "audio_sec": 3.48,
+      "rtf": 4.775,
+      "peak_alloc_mib": 4609.0,
+      "peak_reserved_mib": 4770.0,
+      "sample_rate": 48000,
+      "rms": 0.15249,
+      "peak_amp": 0.89363,
+      "has_nan": false
+    },
+    "bf16": {
+      "load_sec": 17.94,
+      "load_alloc_mib": 6872.6,
+      "load_reserved_mib": 9532.0,
+      "gen_sec": 21.04,
+      "audio_sec": 3.44,
+      "rtf": 6.117,
+      "peak_alloc_mib": 6921.5,
+      "peak_reserved_mib": 9532.0,
+      "sample_rate": 48000,
+      "rms": 0.1522,
+      "peak_amp": 0.90125,
+      "has_nan": false
+    }
+  }
+}

@@ -1,0 +1,26 @@
+# Local user data and execution outputs
+**/outputs/
+**/__pycache__/
+*.py[cod]
+**/.venv/
+**/venv/
+**/node_modules/
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.zip
+*.log
+*.safetensors
+*.gguf
+.env
+.env.*
+credentials.json
+token.json
+secrets.json
+.colab-cli*
+scenario.json
+settings.json
+voices/
+works/

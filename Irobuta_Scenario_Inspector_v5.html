@@ -1,0 +1,2010 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IroButa Scenario Inspector v5</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Yu Gothic",Meiryo,sans-serif;color:#1e293b;background:#f4f7fb;font-size:14px}
+*{box-sizing:border-box}
+body{margin:0}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:7px 10px;color:#263952}
+button:hover:not(:disabled){background:#eaf2fb}
+button:disabled{opacity:.48;cursor:default}
+button.primary{background:#1858a5;color:#fff;border-color:#1858a5}
+button.primary:hover:not(:disabled){background:#16477d}
+header{min-height:64px;background:#fff;border-bottom:1px solid #dce3ed;display:flex;gap:8px;align-items:center;padding:10px 16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+.brand{font-weight:750;margin-right:12px;color:#1c3558;white-space:nowrap}
+.brand small{color:#4f6b8f;font-weight:600}
+header .filename{margin-left:auto;color:#65768c;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(275px,23%) minmax(0,1fr);min-height:calc(100vh - 96px)}
+aside{border-right:1px solid #d5dfec;background:#fff;padding:14px;max-height:calc(100vh - var(--header-height,65px));overflow:auto;position:sticky;top:var(--header-height,65px)}
+main{padding:16px;min-width:0}
+.heading{font-size:15px;font-weight:700;margin:0 0 10px}
+.muted{color:#64748b;font-size:12px;line-height:1.5}
+.speaker{width:100%;display:flex;flex-direction:column;text-align:left;gap:3px;padding:10px;margin-bottom:6px}
+.speaker small{font-size:11px;color:#64748b;overflow-wrap:anywhere}
+.speaker.active{border-color:#4d87d0;background:#edf4ff}
+.detailTitle{font-weight:700;margin:16px 0 8px;padding-top:10px;border-top:1px solid #e2e8f0}
+.voiceButtons{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.voiceButtons button{font-size:11px;padding:5px 8px}
+.path{overflow-wrap:anywhere;margin-top:6px}
+label{display:block;font-size:12px;color:#425671;margin:8px 0}
+label input,label select,label textarea{display:block;width:100%;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;padding:6px 7px;background:#fff;color:#1b3049}
+label textarea{resize:vertical}
+.attrGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.editorDock{position:sticky;top:var(--header-height,64px);z-index:4;background:#f4f7fb;border-bottom:1px solid #cbd6e5;box-shadow:0 3px 9px #20304110;padding:10px 0;margin:-16px 0 12px}
+.issueHeading{display:flex;align-items:center;gap:10px;margin:0 0 6px}
+.issueHeading .heading{margin:0}
+.issueHeading .issueCount{font-size:12px;color:#64748b}
+.issues{display:flex;gap:6px;flex-wrap:wrap;max-height:76px;overflow-y:auto;align-content:flex-start}
+.issue{font-size:11px;text-align:left;padding:5px 8px}
+.issue.error{border-color:#f3aaaa;color:#a3232c}
+.issue.warning{border-color:#efca78;color:#8c5900}
+.issue.notice{border-color:#c3d1e2;color:#476380}
+.controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+.controls .spacer{flex:1}
+.forceLabel{display:flex;gap:4px;align-items:center;margin:0;padding:5px 7px;border:1px solid #e3b77d;border-radius:7px;background:#fff7ec;color:#83511d;font-size:11px;white-space:nowrap}
+.forceLabel input{margin:0}
+.lengthLimits{display:flex;gap:6px;align-items:center;padding:2px 7px;border:1px solid #ced9e7;border-radius:7px;background:#eaf1fa}
+.lengthLimits label{display:flex;align-items:center;gap:4px;margin:0;font-size:11px;white-space:nowrap}
+.lengthLimits input{width:58px;margin:0;padding:5px 4px;border:1px solid #bccde1;border-radius:5px;background:#fff;font-size:12px}
+.lengthLimits small{font-size:10px;color:#54667c;white-space:nowrap}
+.controls input[type=search]{width:220px;max-width:100%;padding:8px;border:1px solid #cdd6e1;border-radius:7px}
+.controls select{border:1px solid #cdd6e1;border-radius:7px;background:#fff;padding:7px}
+.tagToolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding:7px 10px;background:#fff;border:1px solid #d5dfec;border-radius:8px}
+.tagToolbarGroup{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.tagToolbarTitle{font-size:11px;font-weight:700;color:#334e6f;margin-right:2px}
+.tagBtn{font-size:11px;padding:4px 7px;border-radius:5px;background:#f8fafc}
+.tagBtn.scope{border-color:#c7d2fe;background:#eef2ff;color:#3730a3}
+.tagBtn.scope:hover:not(:disabled){background:#e0e7ff}
+.tagBtn.inlineQuick{border-color:#99f6e4;background:#f0fdfa;color:#115e59}
+.tagBtn.inlineQuick:hover:not(:disabled){background:#ccfbf1}
+.tagToolbar select,.tagToolbar input[type=text]{padding:4px 7px;border:1px solid #cbd5e1;border-radius:5px;font-size:12px}
+.tagToolbar input[type=text]{width:155px}
+.dividerV{width:1px;height:20px;background:#dce4ef;margin:0 2px}
+.tableWrap{overflow-x:auto;border:1px solid #d5dfeb;border-radius:10px;background:#fff}
+.scenarioTable{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;min-width:1180px}
+.scenarioTable th{position:sticky;top:0;background:#e8eef7;text-align:left;color:#43556d;font-size:12px;padding:9px;border-bottom:1px solid #cbd6e5;z-index:1}
+.scenarioTable td{padding:6px;border-bottom:1px solid #edf0f5;vertical-align:top}
+.scenarioTable th:nth-child(1){width:82px}
+.scenarioTable th:nth-child(2){width:136px}
+.scenarioTable th:nth-child(3){width:23%}
+.scenarioTable th:nth-child(4){width:26%}
+.scenarioTable th:nth-child(5){width:16%}
+.scenarioTable th:nth-child(6){width:134px}
+.scenarioTable th:nth-child(7){width:108px}
+.scenarioTable textarea{width:100%;min-height:44px;height:52px;border:1px solid #e2e8f0;border-radius:4px;resize:vertical;background:#fff;padding:5px;line-height:1.45;overflow:auto;font-size:12px}
+.scenarioTable textarea:focus,.scenarioTable textarea.focused{outline:2px solid #79a9ee;min-height:108px;height:126px}
+.scenarioTable textarea[readonly]{color:#647890;background:#f0f5fa}
+.scenarioTable select{width:100%;border:1px solid #e2e8f0;border-radius:4px;background:#fff;padding:5px 2px;font-size:12px}
+.scenarioTable tr.partrow td{background:#f7fbff;border-bottom-color:#deebfa}
+.scenarioTable tr.partrow td:first-child{border-left:3px solid #8aa9d4}
+.scenarioTable tr.partrow .sourceReadOnly{font-size:11px;color:#6c7c90;max-height:56px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:4px}
+.scenarioTable .ttsPartNote{font-size:10px;color:#345e93;padding:2px 4px}
+.scenarioTable tr:hover td{background:#f8fbff}
+.scenarioTable tr.selected td{background:#e9f4ff}
+.scenarioTable tr.err td:first-child{box-shadow:inset 4px 0 #c83242}
+.scenarioTable tr.warn td:first-child{box-shadow:inset 4px 0 #e3a11f}
+.scenarioTable tr.notice td:first-child{box-shadow:inset 4px 0 #7d9fc7}
+.scenarioTable tr.separator td{background:#f7f4ec}
+.scenarioTable tr[data-index]{scroll-margin-top:calc(var(--header-height,64px) + var(--editor-dock-height,180px) + 12px)}
+.idInput{display:block;width:100%;min-width:0;padding:3px 2px;margin-top:4px;font-size:10px;color:#657790;border:1px solid transparent;background:transparent;border-radius:3px}
+.idInput:focus{border-color:#80aadb;background:#fff}
+.contLabel{display:flex;align-items:center;gap:4px;margin:5px 0 0;font-size:11px;color:#334e6f;cursor:pointer}
+.contLabel input{width:auto;margin:0}
+.tagBadges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tagBadge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font-size:10px;font-family:ui-monospace,monospace}
+.tagBadge.inline{background:#ccfbf1;color:#115e59;border:1px solid #99f6e4}
+.tagBadge.scope{background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe}
+.lenBadge{display:inline-block;margin-top:4px;font-size:10px;padding:1px 6px;border-radius:4px;background:#f1f5f9;color:#475569}
+.lenBadge.short{background:#fef3c7;color:#92400e}
+.lenBadge.long{background:#e0f2fe;color:#075985}
+.rubyRow{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:4px;font-size:11px;background:#f8fafc;padding:3px 5px;border-radius:4px;border:1px solid #e2e8f0}
+.rubyRow select{width:auto;padding:2px 4px;font-size:11px}
+details.notesBox{margin-top:5px;font-size:11px;color:#475569}
+details.notesBox summary{cursor:pointer}
+.pausecell .pauseEntry{display:flex;gap:3px;align-items:center}
+.pausecell input{flex:1;min-width:0;width:0;padding:5px 3px;border:1px solid #d1dbe8;border-radius:4px;font-size:12px}
+.pausecell .pauseReset{font-size:10px;padding:4px 5px;white-space:nowrap}
+.pausecell .pauseReset:disabled{display:none}
+.pausecell small{display:block;font-size:10px;color:#64748b;margin-top:4px}
+.statuscell{font-size:12px}
+.statuscell small{display:block;font-size:10px;color:#64748b;max-height:54px;overflow:hidden;margin-top:2px}
+.tiny{font-size:10px;padding:3px 6px;margin-top:4px}
+.footer{display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:#64748b}
+.pager{display:flex;gap:5px;align-items:center}
+.statusbar{background:#edf3f9;border-top:1px solid #d9e4ef;padding:8px 16px;font-size:12px;color:#465e77;position:sticky;bottom:0;z-index:5}
+.statusbar.error{color:#b92835}
+dialog{border:1px solid #bbcadd;border-radius:14px;box-shadow:0 12px 70px #243d5c36;padding:22px;max-width:640px;width:calc(100% - 28px);color:#273b52}
+dialog::backdrop{background:#1f344c80}
+.dialogHead{font-size:17px;font-weight:750;margin:0 0 12px}
+.settingsGrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.settingsGrid .full{grid-column:1/-1}
+.settingsGrid .check{display:flex;align-items:center;gap:8px}
+.settingsGrid .check input{width:auto;margin:0}
+.dialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.empty{padding:36px!important;text-align:center;color:#64748b}
+.flash{animation:flash 1.4s}@keyframes flash{from{outline:2px solid #dfaf30}to{outline:0}}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none;border-right:none;border-bottom:1px solid #d5dfeb}main{padding:10px}.editorDock{margin:-10px 0 12px}.brand{width:100%}header .filename{margin-left:0}}
+</style></head><body>
+<header id="appHeader">
+  <span class="brand">🎙 IroButa Scenario Inspector <small>v5 (IrobutaSchemaV5.0)</small></span>
+  <button id="folderBtn">📁 作品フォルダ</button>
+  <button id="jsonBtn">📄 シナリオを開く</button>
+  <button id="saveBtn" class="primary" disabled>💾 保存</button>
+  <button id="saveAsBtn" disabled>フォルダ保存</button>
+  <button id="zipBtn" disabled>ZIP出力</button>
+  <button id="settingsBtn" disabled>⚙ 生成設定 (settings.json)</button>
+  <button id="sampleBtn">デモ</button>
+  <span id="filename" class="filename">未読込</span>
+</header>
+<div class="layout">
+  <aside>
+    <h2 class="heading">話者確認</h2>
+    <div id="speakers"></div>
+    <div id="speakerDetail"></div>
+  </aside>
+  <main>
+    <div id="editorDock" class="editorDock">
+      <section class="issuePanel" aria-label="検査結果">
+        <div class="issueHeading">
+          <h2 class="heading">検査結果</h2>
+          <span id="issueCount" class="issueCount" aria-live="polite"></span>
+        </div>
+        <div id="issues" class="issues"></div>
+      </section>
+      <div class="controls">
+        <button id="mergeBtn" disabled>🔗 結合</button>
+        <label class="forceLabel" title="話者・スタイル・継続・間の安全条件を無視して先頭話者/スタイルで結合します"><input type="checkbox" id="forceMergeToggle"> ⚠ 結合条件を無視</label>
+        <button id="autoBtn" disabled>✨ 自動整形（確認後）</button>
+        <span class="lengthLimits" role="group" aria-label="検査・整形の文字数基準">
+          <label>短文 &lt; <input id="shortLimit" type="number" min="1" step="1" value="6" aria-label="短文判定文字数"></label>
+          <label>長文 &gt; <input id="longLimit" type="number" min="2" step="1" value="120" aria-label="長文判定文字数"></label>
+          <small>文字(タグ除外)</small>
+        </span>
+        <button id="undoBtn" disabled>↶ Undo</button>
+        <button id="redoBtn" disabled>↷ Redo</button>
+        <span class="spacer"></span>
+        <input id="search" type="search" placeholder="台詞・話者・style・タグを検索" aria-label="検索">
+        <select id="filter" aria-label="表示範囲">
+          <option value="all">すべて</option>
+          <option value="issues">エラー・警告</option>
+          <option value="short">短文</option>
+          <option value="long">長文</option>
+          <option value="tagged">v5タグあり</option>
+          <option value="cont">先行継続あり</option>
+          <option value="review">編集後要確認</option>
+          <option value="speaker">選択話者のみ</option>
+        </select>
+      </div>
+      <div id="v5TagToolbar" class="tagToolbar" aria-label="v5タグ挿入・囲みツールバー">
+        <div class="tagToolbarGroup">
+          <span class="tagToolbarTitle">インライン挿入:</span>
+          <button type="button" class="tagBtn inlineQuick" data-insert-inline="[pause]">[pause]</button>
+          <button type="button" class="tagBtn inlineQuick" data-insert-inline="[soft sigh]">[soft sigh]</button>
+          <button type="button" class="tagBtn inlineQuick" data-insert-inline="[soft inhale]">[soft inhale]</button>
+          <button type="button" class="tagBtn inlineQuick" data-insert-inline="[soft breathy giggle]">[soft breathy giggle]</button>
+          <select id="inlineTagSelect" aria-label="v5インラインタグ選択"></select>
+          <input id="customInlineInput" type="text" placeholder="任意の英語タグ例: softly" aria-label="カスタムインラインタグ">
+          <button type="button" id="insertInlineBtn" class="primary">カーソルへ挿入</button>
+        </div>
+        <span class="dividerV"></span>
+        <div class="tagToolbarGroup">
+          <span class="tagToolbarTitle">選択範囲を囲む:</span>
+          <button type="button" class="tagBtn scope" data-wrap-scope="whisper">&lt;whisper&gt;</button>
+          <button type="button" class="tagBtn scope" data-wrap-scope="soft">&lt;soft&gt;</button>
+          <button type="button" class="tagBtn scope" data-wrap-scope="emphasis">&lt;emphasis&gt;</button>
+          <button type="button" class="tagBtn scope" data-wrap-scope="stress">&lt;stress&gt;</button>
+          <button type="button" class="tagBtn scope" data-wrap-scope="forceful">&lt;forceful&gt;</button>
+          <button type="button" class="tagBtn scope" data-wrap-scope="slow">&lt;slow&gt;</button>
+          <button type="button" class="tagBtn scope" data-wrap-scope="fast">&lt;fast&gt;</button>
+        </div>
+      </div>
+    </div>
+    <div class="tableWrap">
+      <table class="scenarioTable">
+        <thead>
+          <tr>
+            <th># / ID</th>
+            <th>話者 / 継続</th>
+            <th>セリフ（原文 text）</th>
+            <th>TTS text / タグ・ルビ・メモ</th>
+            <th>スタイル (style)</th>
+            <th>発話後の間 (ms)</th>
+            <th>状態 / 操作</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="muted">※ `scenario.json` には `IrobutaSchemaV5.0` 準拠キーのみを保存し、生成設定は別ファイル `settings.json` で管理します。`continuation: true` が後続する境界の未指定ポーズは自動で `0ms` 抑制表示されます。推奨発話長はv5タグ除外 <strong>6〜120文字</strong> です。</p>
+    <div class="footer">
+      <span id="totals"></span>
+      <div class="pager"><span id="selection">0行選択</span><button id="prev">前</button><span id="pagination"></span><button id="next">次</button></div>
+    </div>
+  </main>
+</div>
+<div id="status" class="statusbar">準備完了。作品フォルダまたはシナリオJSON（IrobutaSchemaV5.0）を開いてください。</div>
+<input id="jsonPicker" type="file" accept=".json,application/json" hidden>
+<input id="settingsPicker" type="file" accept=".json,application/json" hidden>
+<input id="wavPicker" type="file" accept=".wav,audio/wav,audio/x-wav" hidden>
+
+<dialog id="settingsDialog">
+  <h2 class="dialogHead">v5 生成設定（settings.json）</h2>
+  <div class="settingsGrid">
+    <label>作品タイトル (title)<input id="g_title" type="text"></label>
+    <label>朗読方式 (reading)<select id="g_reading"><option value="cast">cast（話者別設定）</option><option value="shared">shared（全員共通の声）</option></select></label>
+    <label>声生成モード (voiceMode)<select id="g_voiceMode"><option value="design">design（voice_captionから設計）</option><option value="clone">clone（参照WAVをクローン）</option></select></label>
+    <label>先行音声継続 (continuationMode)<select id="g_continuationMode"><option value="off">off（継続無効・既定推奨）</option><option value="marked">marked（true指定のみ継続・実験的）</option><option value="same_speaker">same_speaker（同一話者を自動継続・実験的）</option></select></label>
+    <label class="full">共通声質説明 (baseVoiceCaption)<textarea id="g_baseVoiceCaption" rows="2"></textarea></label>
+    <label class="check full"><input id="g_style" type="checkbox">style_caption（default_style / style）を音声生成へ反映する</label>
+    <label>生成シード (seed)<input id="g_seed" type="number" min="0" max="2147483647" step="1"></label>
+    <label>生成ステップ (steps)<input id="g_steps" type="number" min="1" max="120" step="1"></label>
+    <label>既定の間 (pause 秒)<input id="g_pause" type="number" min="0" max="10" step="0.01"></label>
+    <label>速度倍率 (durationScale)<input id="g_durationScale" type="number" min="0.5" max="2.0" step="0.05"></label>
+    <label>既定ルビ形式 (textOptions.format)<select id="g_format"><option value="aozora">青空文庫 (aozora)</option><option value="narou">なろう (narou)</option><option value="kakuyomu">カクヨム (kakuyomu)</option><option value="pixiv">pixiv</option><option value="none">none</option></select></label>
+    <label>CFG方式 (cfgGuidanceMode)<select id="g_cfgGuidanceMode"><option value="independent">independent</option><option value="alternating">alternating</option></select></label>
+    <label>短文目安 (文字未満)<input id="g_low" type="number" min="1" step="1"></label>
+    <label>長文目安 (文字超)<input id="g_high" type="number" min="2" step="1"></label>
+    <div class="full" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:4px">
+      <label>共有参照WAV (voices.voice_a / reading="shared" クローン用)<input id="g_shared_wav" readonly placeholder="未指定"></label>
+      <button id="sharedChoose" type="button">WAVを選択</button>
+      <button id="sharedPlay" type="button">▶ 試聴</button>
+      <button id="sharedRemove" type="button">解除</button>
+    </div>
+  </div>
+  <div class="dialogActions">
+    <button id="settingsImport" type="button">📂 settings.json読込</button>
+    <button id="settingsExport" type="button">⬇ settings.json書出</button>
+    <span style="flex:1"></span>
+    <button id="settingsCancel" type="button">キャンセル</button>
+    <button id="settingsSave" type="button" class="primary">設定を適用</button>
+  </div>
+</dialog>
+
+<dialog id="audioDialog"><h2 id="audioTitle" class="dialogHead">参照音声</h2><audio controls id="audio" style="width:100%"></audio><div class="dialogActions"><button id="audioClose">閉じる</button></div></dialog>
+
+<script>
+/** IroButa Scenario Inspector v5 — zero-dependency offline engine & UI. */
+const SCHEMA_VERSION = 'IrobutaSchemaV5.0';
+const DEFAULT_MODEL = 'Aratako/Irodori-TTS-v5-Small';
+const SCOPED_TAGS = ['whisper','emphasis','soft','fast','slow','stress','forceful'];
+const SCOPED_TAG_SET = new Set(SCOPED_TAGS);
+const INLINE_TAG_PRESETS = [
+  '[pause]',
+  '[soft sigh]',
+  '[soft inhale]',
+  '[sharp inhale]',
+  '[soft breathy giggle]',
+  '[chuckle]',
+  '[calm, matter-of-fact]',
+  '[gentle, teasing]',
+  '[softly]',
+  '[hesitant]',
+  '[warmly]'
+];
+const RUBY_FORMATS = ['none','aozora','narou','kakuyomu','pixiv'];
+const SPEAKER_ATTRS = {
+  age: ['young_adult','adult','elderly'],
+  gender: ['feminine','masculine'],
+  pitch: ['high','mid','low'],
+  timbre: ['clear','warm','soft','husky','bright','resonant']
+};
+const SCENARIO_TOP_KEYS = new Set(['schema','title','source','speakers','segments','notes']);
+const SPEAKER_ALLOWED_KEYS = new Set(['name','kind','bio','voice_caption','default_style','age','gender','pitch','timbre']);
+const SEGMENT_COMMON_KEYS = new Set(['id','segment_type','pause_after_ms','notes','speaker_id','text']);
+const SEGMENT_SPEECH_KEYS = new Set([...SEGMENT_COMMON_KEYS,'tts_text','tts_parts','style','added_ruby','text_format','continuation']);
+const LEGACY_KEYS = new Set([
+  'schema_version','version','emotion','emotion_locked','acting_description',
+  'koebuta_added_ruby','koebuta_tts_parts','blank_lines_after','blank_line_pause_ms',
+  'koebuta_settings','koebuta_edit','koebuta_merge_backup','reference_wav','habitual_style'
+]);
+const DEFAULT_SETTINGS = {
+  title: '新しい朗読',
+  reading: 'cast',
+  voiceMode: 'design',
+  baseVoiceCaption: '自然で聞き取りやすい日本語の朗読。',
+  style: true,
+  continuationMode: 'off',
+  seed: 314,
+  steps: 40,
+  pause: 0.28,
+  ttsModel: DEFAULT_MODEL,
+  durationScale: 1.0,
+  cfgGuidanceMode: 'independent',
+  cfgScaleText: 3.0,
+  cfgScaleSpeaker: 5.0,
+  cfgScaleVoice: 3.0,
+  cfgScaleStyle: 5.0,
+  cfgScaleTag: 5.0,
+  textOptions: {format: 'aozora'},
+  speakerVoices: {},
+  voices: {}
+};
+
+const DEMO_SCENARIO = {
+  schema: 'IrobutaSchemaV5.0',
+  title: '朝のメイド囁きデモ',
+  source: '柔らかな朝日が部屋に差し込んだ。\n「おはようございます。あと五分だけ、なんておっしゃってもダメですわ。」\n「ほら、目を覚ましてくださいませ。」',
+  speakers: {
+    narrator: {
+      name: '地の文',
+      kind: 'narrator',
+      voice_caption: '落ち着いた明瞭な声の成人女性。やや低めで聞き取りやすい。',
+      default_style: '穏やかで一定のテンポを保った丁寧な朗読調。'
+    },
+    alice: {
+      name: 'アリス',
+      kind: 'character',
+      bio: '冷静で少しお茶目な専属メイド',
+      voice_caption: '透明感のある落ち着いた若い女性の声。息遣いが柔らかい。',
+      default_style: '端正で礼儀正しい話し方。'
+    }
+  },
+  segments: [
+    {
+      id: 't0010',
+      speaker_id: 'narrator',
+      text: '柔らかな朝日が部屋に差し込んだ。',
+      notes: ['[空間] center']
+    },
+    {
+      id: 't0020',
+      speaker_id: 'alice',
+      text: '「おはようございます。あと五分だけ、なんておっしゃってもダメですわ。」',
+      tts_text: '[gentle, teasing]おはようございます。[pause]<whisper>あと五分だけ、</whisper>[soft breathy giggle]なんておっしゃってもダメですわ。',
+      style: '耳元で優しくからかうように、ゆったりと息を含ませて話す。',
+      pause_after_ms: 800,
+      notes: ['[空間] right_close', '[効果音] 直後に衣擦れ音（foley）']
+    },
+    {
+      id: 't0030',
+      speaker_id: 'alice',
+      text: '「ほら、目を覚ましてくださいませ。」',
+      tts_text: '[soft inhale]<soft>ほら、目を覚ましてくださいませ。</soft>'
+    }
+  ]
+};
+
+const clone = value => structuredClone(value);
+const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const cp = s => Array.from(s);
+const cplen = s => cp(s).length;
+function cut(text, k) {
+  const arr = cp(text);
+  return [arr.slice(0, k).join(''), arr.slice(k).join('')];
+}
+
+const han = '[\\p{Script=Han}々〆〇ヶ]';
+
+/** Strict v5 inline [...] & scoped <tag>...</tag> parser matching cli/irobuta_cli/v5_tags.py. */
+function parseV5Tags(text) {
+  if (typeof text !== 'string') return {ok: false, code: 'E_TAG_SYNTAX', error: '文字列ではありません', tags: [], strippedText: '', blockedRanges: []};
+  const n = text.length;
+  const pixivRe = /\[\[rb:([^\[\]\r\n>]+?)\s*>\s*([^\[\]\r\n]+?)\]\]/gy;
+  const stack = [];
+  const tags = [];
+  const blockedRanges = [];
+  let stripped = '';
+  let i = 0;
+
+  while (i < n) {
+    const ch = text[i];
+    // 1. Pixiv ruby [[rb:base > reading]] protection
+    if (ch === '[' && i + 1 < n && text[i + 1] === '[') {
+      if (text.startsWith('[[rb:', i)) {
+        pixivRe.lastIndex = i;
+        const m = pixivRe.exec(text);
+        if (!m || !m[1].trim() || !m[2].trim()) {
+          return {ok: false, code: 'E_PIXIV_RUBY_SYNTAX', error: `不正または未閉鎖のpixivルビ記法です（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+        }
+        const cpA = cplen(text.slice(0, i)), cpB = cpA + cplen(m[0]);
+        blockedRanges.push([cpA, cpB]);
+        stripped += m[0];
+        i = pixivRe.lastIndex;
+        continue;
+      }
+      return {ok: false, code: 'E_TAG_NESTED_BRACKET', error: `二重角括弧 '[[' は [[rb:...]] 以外では使えません（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+    }
+
+    // 2. Inline tag [...]
+    if (ch === '[') {
+      const closeIdx = text.indexOf(']', i + 1);
+      if (closeIdx < 0) return {ok: false, code: 'E_TAG_UNCLOSED', error: `インラインタグ '[' が閉じられていません（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+      const inner = text.slice(i + 1, closeIdx);
+      if (/[\r\n\[<>｜《》]/.test(inner)) return {ok: false, code: 'E_TAG_SYNTAX', error: `インラインタグ '[...]' 内に不正記号または改行があります（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+      if (closeIdx + 1 < n && text[closeIdx + 1] === ']') return {ok: false, code: 'E_TAG_NESTED_BRACKET', error: `インラインタグ直後に余分な ']' があります（位置 ${closeIdx + 1}）`, tags, strippedText: stripped, blockedRanges};
+      if (!inner.trim()) return {ok: false, code: 'E_TAG_EMPTY', error: `空のインラインタグ '[]' は不可です（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+      if (!/^[\x20-\x7e]+$/.test(inner)) return {ok: false, code: 'E_TAG_NON_ASCII', error: `v5タグ '[${inner}]' は英語(ASCII)のみ対応です。日本語の括弧は ［］ 等を使用してください`, tags, strippedText: stripped, blockedRanges};
+      const raw = text.slice(i, closeIdx + 1);
+      tags.push({kind: 'inline', label: inner.trim(), raw});
+      blockedRanges.push([cplen(text.slice(0, i)), cplen(text.slice(0, closeIdx + 1))]);
+      i = closeIdx + 1;
+      continue;
+    }
+    if (ch === ']') return {ok: false, code: 'E_TAG_ORPHAN_CLOSE', error: `対応する '[' のない ']' があります（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+
+    // 3. Scoped tag <tag> / </tag>
+    if (ch === '<') {
+      const closeIdx = text.indexOf('>', i + 1);
+      if (closeIdx < 0) return {ok: false, code: 'E_TAG_UNCLOSED', error: `スコープタグ '<' が閉じられていません（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+      const inner = text.slice(i + 1, closeIdx);
+      if (/[\r\n<\[\]｜《》]/.test(inner)) return {ok: false, code: 'E_TAG_SYNTAX', error: `スコープタグ '<...>' 内に不正記号または改行があります（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+      if (!inner.trim()) return {ok: false, code: 'E_TAG_EMPTY', error: `空のタグ '<>' は不可です（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+      const raw = text.slice(i, closeIdx + 1);
+      blockedRanges.push([cplen(text.slice(0, i)), cplen(text.slice(0, closeIdx + 1))]);
+
+      if (inner.startsWith('/')) {
+        const name = inner.slice(1);
+        if (!SCOPED_TAG_SET.has(name)) return {ok: false, code: 'E_TAG_UNKNOWN_SCOPE', error: `未対応のスコープ閉じタグ '</${name}>'（対応: ${SCOPED_TAGS.join(', ')}）`, tags, strippedText: stripped, blockedRanges};
+        if (!stack.length) return {ok: false, code: 'E_TAG_MISMATCHED_SCOPE', error: `開始タグのない '</${name}>' があります`, tags, strippedText: stripped, blockedRanges};
+        const top = stack.pop();
+        if (top.name !== name) return {ok: false, code: 'E_TAG_MISMATCHED_SCOPE', error: `スコープタグ不整合: '<${top.name}>' に対して '</${name}>'`, tags, strippedText: stripped, blockedRanges};
+        if (!stripped.slice(top.strippedStart).trim()) return {ok: false, code: 'E_TAG_EMPTY_SCOPE', error: `'<${name}>...</${name}>' 内に読み上げる文字がありません`, tags, strippedText: stripped, blockedRanges};
+        // Mark entire scope span so split never divides an open scope
+        blockedRanges.push([cplen(text.slice(0, top.openSrcStart)), cplen(text.slice(0, closeIdx + 1))]);
+      } else {
+        const name = inner;
+        if (!SCOPED_TAG_SET.has(name)) return {ok: false, code: 'E_TAG_UNKNOWN_SCOPE', error: `未対応のスコープタグ '<${name}>'（対応: ${SCOPED_TAGS.join(', ')}）`, tags, strippedText: stripped, blockedRanges};
+        if (stack.some(s => s.name === name)) return {ok: false, code: 'E_TAG_DUPLICATE_SCOPE', error: `同一スコープ '<${name}>' の入れ子は不可です`, tags, strippedText: stripped, blockedRanges};
+        stack.push({name, openSrcStart: i, strippedStart: stripped.length});
+        tags.push({kind: 'scope', label: `<${name}>`, raw});
+      }
+      i = closeIdx + 1;
+      continue;
+    }
+    if (ch === '>') return {ok: false, code: 'E_TAG_ORPHAN_CLOSE', error: `対応する '<' のない '>' があります（位置 ${i}）`, tags, strippedText: stripped, blockedRanges};
+
+    stripped += ch;
+    i += 1;
+  }
+
+  if (stack.length) {
+    const top = stack[stack.length - 1];
+    blockedRanges.push([cplen(text.slice(0, top.openSrcStart)), cplen(text)]);
+    return {ok: false, code: 'E_TAG_UNCLOSED_SCOPE', error: `スコープタグ '<${top.name}>' が閉じられていません`, tags, strippedText: stripped, blockedRanges};
+  }
+  return {ok: true, code: null, error: null, tags, strippedText: stripped, blockedRanges};
+}
+
+/** Conservative ruby parser matching cli/irobuta_cli/text_conversion.py. */
+function reading(text, format = 'aozora') {
+  if (!RUBY_FORMATS.includes(format)) return {value: String(text), warnings: ['未対応のルビ形式']};
+  if (typeof text !== 'string') return {value: '', warnings: ['本文が文字列ではありません']};
+  if (format === 'none') return {value: text, warnings: []};
+  let value = text;
+  const warnings = [];
+  if (format === 'pixiv') {
+    value = value.replace(/\[\[rb:([^\[\]\n>]+?)\s*>\s*([^\[\]\n]+?)\]\]/g, (_, a, b) => b.trim());
+    if (value.includes('[[') || value.includes(']]')) warnings.push('未変換のpixivルビ');
+    return {value, warnings};
+  }
+  if (format === 'aozora') {
+    value = value.replace(/※［＃小書き平仮名([ぁ-ゖ])、[0-9０-９]+[-－][0-9０-９]+］/g, '$1');
+    value = value.replace(/［＃([^［］\n]*)］/g, (m, x) => /^(?:改ページ|改丁|改見開き|ここから[０-９0-9]+字下げ|ここで字下げ終わり|[０-９0-9]+字下げ|「[^「」［］\n]+」に傍点|「[^「」［］\n]+」は[大中小]見出し|[大中小]見出し(?:終わり)?)$/.test(x) ? '' : m);
+  }
+  const sentinel = '\uE000';
+  if (value.includes(sentinel)) warnings.push('特殊記号のためルビ変換要確認');
+  if (format === 'kakuyomu') value = value.replace(/｜《/g, sentinel + 'a').replace(/《《([^《》\n]+)》》/g, '$1');
+  if (format === 'narou') value = value.replace(/[｜|]([（(])/g, (_, x) => sentinel + (x === '(' ? 'b' : 'c'));
+  value = value.replace(/\[\[rb:([^\[\]\n>]+?)\s*>\s*([^\[\]\n]+?)\]\]/g, (_, a, b) => b.trim());
+  const barClass = format === 'aozora' ? '｜' : '[｜|]';
+  value = value.replace(new RegExp(`${barClass}([^｜|《》\\n]+)《([^《》\\n]+)》`, 'g'), (_, a, b) => b);
+  value = value.replace(new RegExp(han + '+《([^《》\\n]+)》', 'gu'), (_, a) => a);
+  if (format === 'narou') {
+    value = value.replace(new RegExp(han + '+\\(([ぁ-ゖァ-ヺー]+)\\)', 'gu'), '$1');
+    value = value.replace(new RegExp(han + '+（([ぁ-ゖァ-ヺー]+)）', 'gu'), '$1');
+  }
+  value = value.replaceAll(sentinel + 'a', '｜《').replaceAll(sentinel + 'b', '|(').replaceAll(sentinel + 'c', '｜（');
+  if (/《|》|\[\[rb:|［＃/.test(value)) warnings.push('未変換のルビ・注記');
+  return {value, warnings};
+}
+
+function effectiveFormat(s, cfg) {
+  return s.text_format || cfg?.textOptions?.format || 'aozora';
+}
+
+function spoken(s, cfg = null) {
+  if (typeof s.tts_text === 'string' && s.tts_text.trim()) return {value: s.tts_text, warnings: []};
+  return reading(s.text ?? '', effectiveFormat(s, cfg));
+}
+
+function spokenCharCount(rawText, format = 'aozora') {
+  const parsed = parseV5Tags(rawText);
+  const base = parsed.strippedText;
+  const resolved = (/《|\[\[rb:|［＃/.test(base)) ? reading(base, format === 'none' ? 'aozora' : format).value : base;
+  return cplen(resolved.replace(/\s+/g, ''));
+}
+
+function speechLength(s, cfg = null) {
+  if (typeof s.text !== 'string') return null;
+  const res = spoken(s, cfg);
+  return spokenCharCount(res.value, effectiveFormat(s, cfg));
+}
+
+function validTtsParts(s) {
+  if (!Object.hasOwn(s, 'tts_parts')) return true;
+  return Array.isArray(s.tts_parts) && s.tts_parts.length >= 2 &&
+    s.tts_parts.every(p => typeof p === 'string' && !!p.trim()) &&
+    typeof s.tts_text === 'string' && s.tts_parts.join('') === s.tts_text &&
+    s.tts_parts.every(p => parseV5Tags(p).ok);
+}
+
+function ttsParts(s, cfg = null) {
+  if (!validTtsParts(s)) throw Error('tts_parts の整合性またはタグ境界を確認してください');
+  if (Array.isArray(s.tts_parts)) return [...s.tts_parts];
+  const resolved = spoken(s, cfg);
+  if (resolved.warnings.length) throw Error('ルビの読みが確定していません: ' + resolved.warnings.join('、'));
+  return [resolved.value];
+}
+
+function graphemeBoundaries(s) {
+  const set = new Set();
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    let count = 0;
+    for (const item of new Intl.Segmenter('ja', {granularity: 'grapheme'}).segment(s)) {
+      count += cplen(item.segment);
+      set.add(count);
+    }
+  } else {
+    let n = 0;
+    for (const _ of cp(s)) set.add(++n);
+  }
+  set.delete(cplen(s));
+  return set;
+}
+
+function regexRanges(s) {
+  const patterns = [
+    /[｜|][^｜|《》\n]+《[^《》\n]+》/gu,
+    new RegExp(han + '+《[^《》\\n]+》', 'gu'),
+    new RegExp(han + '+[（(][ぁ-ゖァ-ヺー]+[）)]', 'gu'),
+    /\[\[rb:[^\n]*?\]\]/gu, /《《[^\n]*?》》/gu, /※?［＃[^\n]*?］/gu, /[……―—]{2,}/gu
+  ];
+  const ranges = [];
+  for (const p of patterns) {
+    for (const m of s.matchAll(p)) {
+      const a = cplen(s.slice(0, m.index)), b = a + cplen(m[0]);
+      ranges.push([a, b]);
+    }
+  }
+  const tagParse = parseV5Tags(s);
+  ranges.push(...tagParse.blockedRanges);
+  for (const [open, close] of [['《','》'], ['［＃','］']]) {
+    let i = s.indexOf(open);
+    while (i >= 0) {
+      let end = s.indexOf(close, i + open.length);
+      end = end < 0 ? s.length : end + close.length;
+      ranges.push([cplen(s.slice(0, i)), cplen(s.slice(0, end))]);
+      i = s.indexOf(open, end);
+    }
+  }
+  return ranges;
+}
+
+function safeBoundaries(s, unsafe = false) {
+  const result = graphemeBoundaries(s);
+  if (!unsafe) {
+    for (const [a, b] of regexRanges(s)) {
+      for (const k of result) if (k > a && k < b) result.delete(k);
+    }
+  }
+  return result;
+}
+
+function possibleCuts(text, unsafe = false) {
+  return [...safeBoundaries(text, unsafe)].filter(k => {
+    const [a, b] = cut(text, k);
+    return a.trim() && b.trim();
+  }).sort((a, b) => a - b);
+}
+
+function chooseSplit(text, target = cplen(text) / 2, unsafe = false) {
+  const n = cplen(text);
+  if (n < 2) return null;
+  target = Math.max(1, Math.min(Number(target), n - 1));
+  const floor = Math.max(1, Math.floor(target * 0.5)), ceil = Math.min(n - 1, Math.floor(target * 1.3));
+  const safe = possibleCuts(text, unsafe);
+  if (!safe.length) return null;
+  const patterns = [
+    /\n[ \t\r]*\n+/g,
+    /[。！？!?]+[」』”"）)】〕〉》]*/g,
+    /\n+/g,
+    /[、，,；;：:]+[」』”"）)】〕〉》]*/g,
+    /[\u2026―—]{2,}[」』”"）)】〕〉》]*/g,
+    /[」』）)】]/g,
+    /\s+/g
+  ];
+  const available = new Set(safe);
+  const ranked = [];
+  for (let rank = 0; rank < patterns.length; rank++) {
+    for (const m of text.matchAll(patterns[rank])) {
+      const k = cplen(text.slice(0, m.index + m[0].length));
+      if (k >= floor && k <= ceil && available.has(k)) ranked.push({k, rank, diff: Math.abs(k - target)});
+    }
+  }
+  if (ranked.length) {
+    ranked.sort((a, b) => a.rank - b.rank || a.diff - b.diff || a.k - b.k);
+    return {at: ranked[0].k, fallback: false};
+  }
+  safe.sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b);
+  return {at: safe[0], fallback: true};
+}
+
+function nonEmptySpeech(s) {
+  return isObject(s) && (!s.segment_type || s.segment_type === 'speech') && typeof s.text === 'string' && s.text.trim();
+}
+
+function rubyIssue(segment) {
+  if (!Object.hasOwn(segment, 'added_ruby')) return '';
+  const entries = segment.added_ruby;
+  if (!Array.isArray(entries)) return '追加ルビ added_ruby は配列で指定してください';
+  const chars = Array.from(segment.text || ''), ranges = [];
+  let prevEnd = -1;
+  for (const r of entries) {
+    if (!isObject(r) || !Number.isSafeInteger(r.start) || !Number.isSafeInteger(r.end) ||
+        r.start < 0 || r.start >= r.end || r.end > chars.length || r.start < prevEnd ||
+        chars.slice(r.start, r.end).join('') !== r.surface ||
+        typeof r.reading !== 'string' || !r.reading.trim() || !['auto','kana','surface'].includes(r.selection)) {
+      return '追加ルビ (added_ruby) の位置・昇順・表記・読み・selection を確認してください';
+    }
+    if (ranges.some(([a, b]) => a < r.end && r.start < b)) return '追加ルビの範囲が重複しています';
+    ranges.push([r.start, r.end]);
+    prevEnd = r.end;
+  }
+  return '';
+}
+
+/** Mirror planner.py pause + continuation boundary suppression (0ms when next continues & no explicit pause). */
+function effectivePauses(project, cfg) {
+  const pauseSec = Number.isFinite(Number(cfg?.pause)) && Number(cfg.pause) >= 0 ? Number(cfg.pause) : 0.28;
+  const common = Math.round(pauseSec * 1000);
+  const contMode = cfg?.continuationMode || 'marked';
+  const segs = Array.isArray(project?.segments) ? project.segments : [];
+  const speechIndices = [];
+  for (let i = 0; i < segs.length; i++) if (nonEmptySpeech(segs[i])) speechIndices.push(i);
+
+  // Determine which segment index precedes which and whether next continues from it
+  const nextContinues = new Set();
+  for (let k = 1; k < speechIndices.length; k++) {
+    const prevIdx = speechIndices[k - 1], curIdx = speechIndices[k];
+    const prevSeg = segs[prevIdx], curSeg = segs[curIdx];
+    const flag = curSeg.continuation;
+    const isCont = (contMode === 'marked' && flag === true && prevSeg.speaker_id === curSeg.speaker_id) ||
+                   (contMode === 'same_speaker' && flag !== false && prevSeg.speaker_id === curSeg.speaker_id);
+    if (isCont) nextContinues.add(prevIdx);
+  }
+
+  const result = new Map();
+  let previous = null, pendingSepMax = null;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (!isObject(s)) continue;
+    if (s.segment_type === 'separator') {
+      if (Number.isInteger(s.pause_after_ms) && s.pause_after_ms >= 0) {
+        pendingSepMax = Math.max(pendingSepMax ?? 0, s.pause_after_ms);
+      }
+      continue;
+    }
+    if (previous !== null && pendingSepMax !== null) {
+      const prevSeg = segs[previous], entry = result.get(previous);
+      if (entry && !(Number.isInteger(prevSeg.pause_after_ms) && prevSeg.pause_after_ms >= 0)) {
+        entry.ms = pendingSepMax;
+        entry.kind = '区切り指定';
+      }
+    }
+    pendingSepMax = null;
+    const isLastSpeech = i === speechIndices[speechIndices.length - 1];
+    const explicit = Number.isInteger(s.pause_after_ms) && s.pause_after_ms >= 0;
+    const suppressed = !explicit && nextContinues.has(i);
+    const ms = explicit ? s.pause_after_ms : (suppressed || isLastSpeech ? 0 : common);
+    const kind = explicit ? '個別指定' : (suppressed ? '継続自動抑制(0ms)' : (isLastSpeech ? '末尾(0ms)' : '共通'));
+    result.set(i, {ms, kind, explicit, suppressed});
+    previous = i;
+  }
+  return result;
+}
+
+function diagnostics(raw, cfg = DEFAULT_SETTINGS, low = 6, high = 120) {
+  const issues = [];
+  const add = (level, index, message) => issues.push({level, index, message});
+  if (!isObject(raw)) { add('error', null, '最上位がオブジェクトではありません'); return issues; }
+  if (raw.schema !== SCHEMA_VERSION) add('error', null, `schema は "${SCHEMA_VERSION}" が必要です`);
+  for (const k of Object.keys(raw)) {
+    if (LEGACY_KEYS.has(k)) add('error', null, `旧v3キー '${k}' は使用できません`);
+    else if (!SCENARIO_TOP_KEYS.has(k)) add('error', null, `未対応の最上位キー: ${k}`);
+  }
+  if (!isObject(raw.speakers) || !Object.keys(raw.speakers).length) add('error', null, 'speakers が空または不正です');
+  if (!Array.isArray(raw.segments) || !raw.segments.length) { add('error', null, 'segments が空または配列ではありません'); return issues; }
+
+  const speakers = isObject(raw.speakers) ? raw.speakers : {};
+  for (const [key, spk] of Object.entries(speakers)) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(key)) add('error', null, `話者ID不正: ${key}`);
+    if (!isObject(spk) || typeof spk.name !== 'string' || !spk.name.trim() || !['narrator','character'].includes(spk.kind)) {
+      add('error', null, `話者 ${key} の name / kind を確認してください`);
+      continue;
+    }
+    for (const k of Object.keys(spk)) {
+      if (LEGACY_KEYS.has(k)) add('error', null, `話者 ${key} に旧キー '${k}' があります`);
+      else if (!SPEAKER_ALLOWED_KEYS.has(k)) add('error', null, `話者 ${key} に未対応キー '${k}' があります`);
+    }
+    for (const [ak, allowed] of Object.entries(SPEAKER_ATTRS)) {
+      if (Object.hasOwn(spk, ak) && !allowed.includes(spk[ak])) add('error', null, `話者 ${key} の属性 ${ak} が不正です`);
+    }
+  }
+
+  const ids = new Set();
+  let sourceCursor = 0, sourceMismatch = false, prevSpeechSpeaker = null, seenSpeech = false;
+  for (const [i, s] of raw.segments.entries()) {
+    if (!isObject(s)) { add('error', i, '項目がオブジェクトではありません'); continue; }
+    if (typeof s.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(s.id) || ids.has(s.id)) add('error', i, `発話ID不正または重複: ${s.id ?? '(なし)'}`);
+    else ids.add(s.id);
+
+    for (const k of Object.keys(s)) {
+      if (LEGACY_KEYS.has(k)) add('error', i, `旧v3キー '${k}' は削除してください`);
+    }
+    if (Object.hasOwn(s, 'notes') && (!Array.isArray(s.notes) || s.notes.some(n => typeof n !== 'string'))) {
+      add('error', i, 'notes は文字列配列で指定してください');
+    }
+    if (Object.hasOwn(s, 'pause_after_ms') && (!Number.isInteger(s.pause_after_ms) || s.pause_after_ms < 0 || s.pause_after_ms > 10000)) {
+      add('error', i, 'pause_after_ms は 0〜10000 の整数が必要です');
+    }
+
+    const typ = s.segment_type ?? 'speech';
+    if (!['speech','separator'].includes(typ)) { add('error', i, `未対応の segment_type: ${typ}`); continue; }
+    const allowedKeys = typ === 'separator' ? SEGMENT_COMMON_KEYS : SEGMENT_SPEECH_KEYS;
+    for (const k of Object.keys(s)) {
+      if (!LEGACY_KEYS.has(k) && !allowedKeys.has(k)) add('error', i, `未対応キー: ${k}`);
+    }
+
+    if (typeof raw.source === 'string' && !sourceMismatch && typeof s.text === 'string' && s.text) {
+      const found = raw.source.indexOf(s.text, sourceCursor);
+      if (found < 0) {
+        add('warning', i, '原稿全文 source に順序どおり見つかりません（要確認）');
+        sourceMismatch = true;
+      } else {
+        sourceCursor = found + s.text.length;
+      }
+    }
+
+    if (typ === 'separator') continue;
+    if (typeof s.speaker_id !== 'string' || !Object.hasOwn(speakers, s.speaker_id)) add('error', i, `未登録の話者ID: ${s.speaker_id ?? '(なし)'}`);
+    if (typeof s.text !== 'string' || !s.text.trim()) add('error', i, '原文 text が空です');
+    if (Object.hasOwn(s, 'style') && typeof s.style !== 'string') add('error', i, 'style は文字列が必要です');
+    if (Object.hasOwn(s, 'continuation') && typeof s.continuation !== 'boolean') add('error', i, 'continuation は真偽値が必要です');
+    if (s.continuation === true) {
+      if ((cfg?.continuationMode || 'off') === 'off') {
+        add('notice', i, 'continuationMode="off" のため先行継続は無効化され独立生成されます');
+      } else if (!seenSpeech) add('error', i, '先頭発話に continuation: true は指定できません');
+      else if (prevSpeechSpeaker !== s.speaker_id) add('error', i, `直前話者 (${prevSpeechSpeaker}) と異なるため continuation: true 不可`);
+    }
+    seenSpeech = true;
+    prevSpeechSpeaker = s.speaker_id;
+
+    // Design mode requires voice_caption
+    const assigned = cfg?.reading === 'cast' ? cfg?.speakerVoices?.[s.speaker_id] : null;
+    const isDesign = assigned === 'design' || (assigned == null && (cfg?.voiceMode || 'design') === 'design');
+    if (isDesign) {
+      const vc = cfg?.reading === 'shared' ? cfg?.baseVoiceCaption : speakers[s.speaker_id]?.voice_caption;
+      if (!vc || !String(vc).trim()) add('warning', i, `VoiceDesign 用の voice_caption が未設定です (${s.speaker_id})`);
+    }
+
+    const rIssue = rubyIssue(s);
+    if (rIssue) add('error', i, rIssue);
+    if (Object.hasOwn(s, 'added_ruby') && Object.hasOwn(s, 'tts_parts')) add('error', i, 'added_ruby と tts_parts は併用せず別IDへ分割してください');
+    if (Object.hasOwn(s, 'text_format') && !RUBY_FORMATS.includes(s.text_format)) add('error', i, `不明な text_format: ${s.text_format}`);
+    if (Object.hasOwn(s, 'tts_text') && s.tts_text != null && (typeof s.tts_text !== 'string' || !s.tts_text.trim())) {
+      add('warning', i, '空の tts_text は未指定扱いになります');
+    }
+
+    const spkRes = spoken(s, cfg);
+    if (spkRes.warnings.length) add('warning', i, 'ルビ展開要確認: ' + spkRes.warnings.join('、'));
+    const tagRes = parseV5Tags(spkRes.value);
+    if (!tagRes.ok) add('error', i, `v5タグ構文エラー: ${tagRes.error}`);
+    if (Object.hasOwn(s, 'tts_parts') && !validTtsParts(s)) add('error', i, 'tts_parts が tts_text と一致しないかタグ/スコープが切断されています');
+
+    const partsToCheck = validTtsParts(s) && Array.isArray(s.tts_parts) ? s.tts_parts : [spkRes.value];
+    for (const [pIdx, partText] of partsToCheck.entries()) {
+      const len = spokenCharCount(partText, effectiveFormat(s, cfg));
+      const prefix = partsToCheck.length > 1 ? `TTS片 ${pIdx + 1}: ` : '';
+      if (len === 0) add('warning', i, `${prefix}読み上げ文字が0文字（タグのみ）です`);
+      else if (len < low) add('warning', i, `${prefix}極短文 ${len}文字（${low}文字未満）`);
+      else if (len > high) add('notice', i, `${prefix}長文 ${len}文字（${high}文字超）`);
+    }
+  }
+  return issues;
+}
+
+function sourceGap(project, index) {
+  if (typeof project.source !== 'string') return '';
+  let cursor = 0, end = 0;
+  for (let pos = 0; pos <= index + 1; pos++) {
+    const s = project.segments[pos];
+    if (!s) return null;
+    if (s.segment_type === 'separator' && !s.text) continue;
+    if (typeof s.text !== 'string' || !s.text) return null;
+    const found = project.source.indexOf(s.text, cursor);
+    if (found < 0) return null;
+    if (pos === index) end = found + s.text.length;
+    if (pos === index + 1) return project.source.slice(end, found);
+    cursor = found + s.text.length;
+  }
+  return null;
+}
+
+function newPartId(existing, base) {
+  let n = 2, id = `${base}_part${n}`;
+  while (existing.has(id)) { n++; id = `${base}_part${n}`; }
+  existing.add(id);
+  return id;
+}
+
+function manualSplit(project, index, cfg = DEFAULT_SETTINGS, offset = null) {
+  const s = project.segments[index];
+  if (!nonEmptySpeech(s)) throw Error('分割できる発話ではありません');
+  const candidate = offset === null ? chooseSplit(s.text) : {at: offset, fallback: false};
+  if (!candidate || !safeBoundaries(s.text).has(candidate.at)) throw Error('ルビ・v5タグ・結合文字を壊さない分割位置を指定してください');
+  const [a, b] = cut(s.text, candidate.at);
+  if (!a.trim() || !b.trim()) throw Error('分割後に空の発話ができます');
+  const hasTTS = typeof s.tts_text === 'string' && s.tts_text.trim();
+  if (hasTTS && s.tts_text !== s.text) throw Error('原文と異なる tts_text がある発話は位置ずれ防止のため先に tts_text を調整して分割してください');
+  if (!hasTTS) {
+    const fmt = effectiveFormat(s, cfg);
+    const whole = spoken(s, cfg), left = reading(a, fmt), right = reading(b, fmt);
+    if (whole.warnings.length || left.warnings.length || right.warnings.length || whole.value !== left.value + right.value) {
+      throw Error('分割するとルビの読みが変わるため中止しました');
+    }
+  }
+  const first = clone(s), second = clone(s);
+  first.text = a; second.text = b;
+  delete second.notes;
+  delete second.continuation;
+  const warnings = candidate.fallback ? ['自然な句読点が見つからず文字数位置で分割しました'] : [];
+  if (s.notes?.length) warnings.push(`notes は元ID「${s.id}」に残しました`);
+  if (Array.isArray(s.added_ruby)) {
+    const issue = rubyIssue(s);
+    if (issue) throw Error(issue);
+    const boundary = cplen(a);
+    if (s.added_ruby.some(r => r.start < boundary && boundary < r.end)) throw Error('追加ルビの途中では分割できません');
+    const leftRuby = s.added_ruby.filter(r => r.end <= boundary);
+    const rightRuby = s.added_ruby.filter(r => r.start >= boundary).map(r => ({...r, start: r.start - boundary, end: r.end - boundary}));
+    if (leftRuby.length) first.added_ruby = leftRuby; else delete first.added_ruby;
+    if (rightRuby.length) second.added_ruby = rightRuby; else delete second.added_ruby;
+  }
+  const used = new Set(project.segments.map(x => x?.id));
+  second.id = newPartId(used, String(s.id || 'segment'));
+  if (hasTTS) {
+    const [ta, tb] = cut(s.tts_text, candidate.at);
+    if (!parseV5Tags(ta).ok || !parseV5Tags(tb).ok) throw Error('分割によりv5タグまたはスコープが切断されるため中止しました');
+    first.tts_text = ta; second.tts_text = tb;
+  }
+  delete first.pause_after_ms;
+  const result = clone(project);
+  result.segments.splice(index, 1, first, second);
+  return {project: result, warnings, touchedIds: [first.id, second.id]};
+}
+
+function manualMerge(project, index, cfg = DEFAULT_SETTINGS) {
+  const a = project.segments[index], b = project.segments[index + 1];
+  if (!nonEmptySpeech(a) || !nonEmptySpeech(b)) throw Error('発話以外は結合できません');
+  if (a.notes?.length || b.notes?.length || a.added_ruby?.length || b.added_ruby?.length) {
+    throw Error('notes または added_ruby を含む発話は結合前に手動で確認・整理してください');
+  }
+  if (a.speaker_id !== b.speaker_id) throw Error('話者が異なります');
+  const gap = sourceGap(project, index);
+  if (gap === null || gap.trim()) throw Error('原稿上で隣接していないか間に文字があります');
+  const left = spoken(a, cfg), right = spoken(b, cfg);
+  if (left.warnings.length || right.warnings.length) throw Error('ルビ変換に要確認箇所があります');
+  if (!validTtsParts(a) || !validTtsParts(b)) throw Error('tts_parts の整合性を確認してください');
+
+  const merged = clone(a);
+  merged.text = a.text + gap + b.text;
+  const f1 = a.text_format || 'none', f2 = b.text_format || 'none';
+  const mixed = f1 !== 'none' && f2 !== 'none' && f1 !== f2;
+  const expected = left.value + gap + right.value;
+  if (!parseV5Tags(expected).ok) throw Error('結合後の tts_text のv5タグ構文が不整合です');
+  const fmt = f1 === 'none' ? (f2 === 'none' ? effectiveFormat(a, cfg) : f2) : f1;
+  const readMerged = mixed ? {value: '', warnings: ['形式混在']} : reading(merged.text, fmt);
+  if (a.tts_text || b.tts_text || mixed || readMerged.warnings.length || readMerged.value !== expected) {
+    merged.tts_text = expected;
+  } else delete merged.tts_text;
+
+  if (Object.hasOwn(a, 'tts_parts') || Object.hasOwn(b, 'tts_parts')) {
+    const lp = ttsParts(a, cfg), rp = ttsParts(b, cfg);
+    if (gap) lp[lp.length - 1] += gap;
+    merged.tts_parts = [...lp, ...rp];
+  } else delete merged.tts_parts;
+  if (mixed) delete merged.text_format; else if (f1 === 'none' && f2 !== 'none') merged.text_format = f2;
+  if (!merged.style && b.style) merged.style = b.style;
+  if (Object.hasOwn(b, 'pause_after_ms')) merged.pause_after_ms = b.pause_after_ms; else delete merged.pause_after_ms;
+
+  const warnings = [];
+  if ((a.style || '') !== (b.style || '')) warnings.push('style は前発話を優先（空なら後を採用）');
+  if (a.pause_after_ms != null) warnings.push('前発話の pause_after_ms は上書きされます');
+  const result = clone(project);
+  result.segments.splice(index, 2, merged);
+  return {project: result, warnings, touchedIds: [merged.id]};
+}
+
+function forceMerge(project, start, end = start + 1, cfg = DEFAULT_SETTINGS) {
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end >= project.segments.length || start >= end) {
+    throw Error('連続した2行以上を指定してください');
+  }
+  const rows = project.segments.slice(start, end + 1);
+  if (rows.some(s => !isObject(s) || (!nonEmptySpeech(s) && s.segment_type !== 'separator'))) {
+    throw Error('発話と区切り以外の不正行は結合できません');
+  }
+  const speechRows = rows.filter(nonEmptySpeech);
+  if (rows.some(r => r.notes?.length || r.added_ruby?.length)) throw Error('notes または added_ruby がある発話です。結合前に整理してください');
+  if (speechRows.length < 2) throw Error('結合対象に発話が2件必要です');
+  for (const row of speechRows) {
+    if (!validTtsParts(row)) throw Error(`${row.id}: tts_parts が不整合です`);
+    const read = spoken(row, cfg);
+    if (read.warnings.length) throw Error(`${row.id}: ルビ未確定のため結合できません`);
+  }
+  const a = speechRows[0], last = speechRows[speechRows.length - 1];
+  const merged = clone(a);
+  merged.text = rows.map(r => typeof r.text === 'string' ? r.text : '').join('');
+  const pieces = speechRows.flatMap(r => ttsParts(r, cfg));
+  const finalSpoken = pieces.join('');
+  if (!parseV5Tags(finalSpoken).ok) throw Error('強制結合後のv5タグ構文が壊れるため中止しました');
+  merged.tts_text = finalSpoken;
+  if (rows.some(r => Array.isArray(r.tts_parts))) merged.tts_parts = pieces; else delete merged.tts_parts;
+  if (Object.hasOwn(last, 'pause_after_ms')) merged.pause_after_ms = last.pause_after_ms; else delete merged.pause_after_ms;
+  const warnings = [];
+  if (speechRows.some(r => r.speaker_id !== a.speaker_id)) warnings.push(`話者を先頭「${a.speaker_id}」で統一します`);
+  if (speechRows.some(r => (r.style || '') !== (a.style || ''))) warnings.push('style は先頭発話を採用します');
+  if (rows.some(r => r.segment_type === 'separator')) warnings.push('区切り行を取り込みました');
+  const next = clone(project);
+  next.segments.splice(start, rows.length, merged);
+  return {project: next, warnings, touchedIds: [merged.id]};
+}
+
+function safeAutoMerge(proj, i, low, high, cfg) {
+  const [a, b] = proj.segments.slice(i, i + 2);
+  const reject = reason => ({ok: false, reason});
+  if (!a || !b) return reject('隣接発話なし');
+  if (!nonEmptySpeech(a) || !nonEmptySpeech(b)) return reject('区切りまたは空本文');
+  if (a.notes?.length || b.notes?.length || a.added_ruby?.length || b.added_ruby?.length) return reject('notes/added_rubyあり');
+  if (a.speaker_id !== b.speaker_id) return reject('話者が異なる');
+  if ((a.style || '') !== (b.style || '')) return reject('styleが異なる');
+  if (Boolean(b.continuation)) return reject('continuation継続境界');
+  if (effectiveFormat(a, cfg) !== effectiveFormat(b, cfg)) return reject('ルビ形式が異なる');
+  if (a.pause_after_ms != null) return reject('間に明示の pause_after_ms あり');
+  const gap = sourceGap(proj, i);
+  if (gap === null || /[\r\n]/.test(gap) || gap.trim()) return reject('原稿境界/改行あり');
+  const la = speechLength(a, cfg), lb = speechLength(b, cfg);
+  if (la === null || lb === null) return reject('文字数判定不可');
+  if (la >= low && lb >= low) return reject('両方短文基準以上');
+  if (la + lb + cplen(gap) > high) return reject('結合後に長文基準超過');
+  if (!validTtsParts(a) || !validTtsParts(b)) return reject('tts_parts不整合');
+  const left = spoken(a, cfg), right = spoken(b, cfg);
+  if (left.warnings.length || right.warnings.length) return reject('ルビ未確定');
+  if (!parseV5Tags(left.value + gap + right.value).ok) return reject('v5タグ構文エラー');
+  return {ok: true, gap, expectedSpoken: left.value + gap + right.value};
+}
+
+function planAuto(project, low = 6, high = 120, indices = null, options = {}, cfg = DEFAULT_SETTINGS) {
+  if (!Number.isInteger(low) || !Number.isInteger(high) || low < 1 || low >= high) throw Error('文字数基準が不正です');
+  const targetIds = indices === null ? null : new Set(indices.map(i => project.segments[i]?.id));
+  const result = clone(project), logs = [], skips = [], touchedIds = [];
+  let i = 0;
+  while (i < result.segments.length - 1) {
+    const a = result.segments[i], b = result.segments[i + 1];
+    if (targetIds && (!targetIds.has(a.id) || !targetIds.has(b.id))) { i++; continue; }
+    if (options.forceMerge) {
+      if (!nonEmptySpeech(a) || !nonEmptySpeech(b)) { i++; continue; }
+      const la = speechLength(a, cfg), lb = speechLength(b, cfg);
+      if (la === null || lb === null || (la >= low && lb >= low) || la + lb > high) { i++; continue; }
+      try {
+        const forced = forceMerge(result, i, i + 1, cfg);
+        result.segments.splice(i, 2, forced.project.segments[i]);
+        logs.push(`⚠ 強制結合 ${a.id} + ${b.id}`);
+        touchedIds.push(...forced.touchedIds);
+        continue;
+      } catch (err) {
+        skips.push(`${a.id} + ${b.id}: 強制結合見送り (${err.message})`);
+        i++; continue;
+      }
+    }
+    const check = safeAutoMerge(result, i, low, high, cfg);
+    if (!check.ok) { i++; continue; }
+    const merged = clone(a);
+    merged.text = a.text + check.gap + b.text;
+    const mergedRead = reading(merged.text, effectiveFormat(merged, cfg));
+    if (a.tts_text || b.tts_text || mergedRead.warnings.length || mergedRead.value !== check.expectedSpoken) {
+      merged.tts_text = check.expectedSpoken;
+    } else delete merged.tts_text;
+    if (Object.hasOwn(b, 'pause_after_ms')) merged.pause_after_ms = b.pause_after_ms; else delete merged.pause_after_ms;
+    result.segments.splice(i, 2, merged);
+    logs.push(`結合 ${a.id} + ${b.id}`);
+    touchedIds.push(merged.id);
+  }
+  for (let idx = 0; idx < result.segments.length; idx++) {
+    const s = result.segments[idx];
+    if (targetIds && !targetIds.has(s?.id)) continue;
+    if (!nonEmptySpeech(s) || speechLength(s, cfg) >= low) continue;
+    const reason = idx < result.segments.length - 1 ? safeAutoMerge(result, idx, low, high, cfg).reason : '隣接発話なし';
+    skips.push(`${s.id}: 短文のまま維持（${reason || '条件不一致'}）`);
+  }
+  return {project: result, logs, skips, touchedIds};
+}
+
+/* Browser UI */
+const byId = id => document.getElementById(id);
+const html = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const docOk = () => state.doc && Array.isArray(state.doc.segments) && isObject(state.doc.speakers);
+
+let state = {
+  doc: null,
+  settings: clone(DEFAULT_SETTINGS),
+  folder: null,
+  filename: 'scenario.json',
+  dirty: false,
+  selected: new Set(),
+  partSelected: new Set(),
+  reviewIds: new Set(),
+  speaker: null,
+  filter: 'all',
+  search: '',
+  page: 0,
+  pageSize: 80,
+  issues: [],
+  low: 6,
+  high: 120,
+  undo: [],
+  redo: [],
+  pendingWavs: new Map(),
+  newLoadedWavs: new Map(),
+  wavIssues: [],
+  saving: false,
+  lastClicked: null,
+  stagedShared: null,
+  wavTarget: null
+};
+let activeTextTarget = null;
+
+function populateInlineSelect() {
+  const sel = byId('inlineTagSelect');
+  sel.innerHTML = '';
+  for (const tag of INLINE_TAG_PRESETS) {
+    const opt = document.createElement('option');
+    opt.value = tag;
+    opt.textContent = tag;
+    sel.append(opt);
+  }
+}
+populateInlineSelect();
+
+function inform(msg, isError = false) {
+  const e = byId('status');
+  e.textContent = msg;
+  e.className = isError ? 'statusbar error' : 'statusbar';
+}
+
+function snapshot() {
+  return {
+    doc: clone(state.doc),
+    settings: clone(state.settings),
+    reviewIds: new Set(state.reviewIds),
+    pendingWavs: new Map(state.pendingWavs),
+    newLoadedWavs: new Map(state.newLoadedWavs)
+  };
+}
+
+function restoreSnapshot(v) {
+  state.doc = v.doc;
+  state.settings = v.settings;
+  state.reviewIds = new Set(v.reviewIds);
+  state.pendingWavs = new Map(v.pendingWavs);
+  state.newLoadedWavs = new Map(v.newLoadedWavs);
+}
+
+function change(nextDoc, label = '編集', nextPending = null, nextSettings = null, markReviewIds = []) {
+  if (!state.doc) return;
+  if (state.saving) { alert('保存完了後に編集してください'); refresh(); return; }
+  state.undo.push(snapshot());
+  if (state.undo.length > 100) state.undo.shift();
+  state.redo = [];
+  state.doc = nextDoc;
+  if (nextSettings !== null) state.settings = clone(nextSettings);
+  if (nextPending !== null) state.pendingWavs = new Map(nextPending);
+  for (const rid of markReviewIds) state.reviewIds.add(rid);
+  state.dirty = true;
+  refresh();
+  inform(`${label}しました（未保存）`);
+  if (nextPending !== null) void auditWavs().catch(e => inform('WAV検証エラー: ' + e.message, true));
+}
+
+function refresh() {
+  const loaded = docOk();
+  state.issues = state.doc ? diagnostics(state.doc, state.settings, state.low, state.high) : [];
+  byId('shortLimit').value = state.low;
+  byId('longLimit').value = state.high;
+  byId('filename').textContent = (state.folder ? '📁 ' : '📄 ') + state.filename + (state.dirty ? '  ● 未保存' : '');
+  for (const id of ['saveBtn','saveAsBtn','zipBtn','settingsBtn','mergeBtn','autoBtn']) byId(id).disabled = !loaded;
+  byId('undoBtn').disabled = !state.undo.length;
+  byId('redoBtn').disabled = !state.redo.length;
+  const errors = state.issues.filter(x => x.level === 'error').length;
+  const warnings = state.issues.filter(x => x.level === 'warning').length;
+  const notices = state.issues.filter(x => x.level === 'notice').length;
+  byId('totals').textContent = loaded ? `${state.doc.segments.length}項目｜エラー ${errors}・警告 ${warnings}・参考 ${notices}` : 'JSONを読み込んでください';
+  renderSpeakers();
+  renderTable();
+  renderIssues();
+}
+
+function loadDoc(data, filename = 'scenario.json', folder = null, settingsData = null) {
+  activeTextTarget = null;
+  if (state.saving) throw Error('保存中はシナリオを切り替えられません');
+  if (!isObject(data)) throw Error('JSONの最上位はオブジェクトにしてください');
+  if (Object.hasOwn(data, 'schema_version') || Object.hasOwn(data, 'version')) {
+    throw Error('旧 Koebuta v3 形式（schema_version / version）には非対応です。"schema": "IrobutaSchemaV5.0" を使用してください');
+  }
+  if (data.schema !== SCHEMA_VERSION) throw Error(`"schema": "${SCHEMA_VERSION}" のシナリオを指定してください`);
+  if (!Array.isArray(data.segments) || !isObject(data.speakers)) throw Error('speakers / segments の構造を確認してください');
+  if (state.dirty && !confirm('未保存の変更を破棄して別のシナリオを開きますか？')) return;
+
+  state.doc = data;
+  state.settings = settingsData ? {...clone(DEFAULT_SETTINGS), ...settingsData} : clone(DEFAULT_SETTINGS);
+  state.filename = filename;
+  state.folder = folder;
+  state.dirty = false;
+  state.selected.clear();
+  state.partSelected.clear();
+  state.reviewIds.clear();
+  state.lastClicked = null;
+  state.speaker = Object.keys(data.speakers)[0] || null;
+  state.filter = 'all';
+  state.page = 0;
+  state.search = '';
+  state.undo = []; state.redo = [];
+  state.pendingWavs.clear(); state.newLoadedWavs.clear(); state.wavIssues = [];
+  byId('search').value = '';
+  byId('filter').value = 'all';
+  refresh();
+  inform(`読み込み完了: ${filename}${settingsData ? '（settings.json 同時読込）' : ''}`);
+  if (folder) void auditWavs();
+}
+
+function speakerWavPath(spkId) {
+  const s = state.settings;
+  if (s.reading === 'shared') return s.voices?.voice_a || null;
+  const profile = s.speakerVoices?.[spkId];
+  if (profile === 'design') return null;
+  return profile ? (s.voices?.[profile] || null) : (s.voices?.[spkId] || null);
+}
+
+function renderSpeakers() {
+  const parent = byId('speakers'), detail = byId('speakerDetail');
+  if (!docOk()) {
+    parent.innerHTML = '<div class="muted">JSONを開くと話者を表示します。</div>';
+    detail.innerHTML = '';
+    return;
+  }
+  const counts = {};
+  for (const s of state.doc.segments) if (s?.speaker_id) counts[s.speaker_id] = (counts[s.speaker_id] || 0) + 1;
+  parent.innerHTML = Object.entries(state.doc.speakers).map(([key, value]) => {
+    const wav = speakerWavPath(key);
+    return `<button class="speaker ${state.speaker === key ? 'active' : ''}" data-speaker="${html(key)}"><b>${html(value?.name || key)}</b><small>${html(key)} (${html(value?.kind || '?')})｜${counts[key] || 0}件</small><small>${html(wav || 'VoiceDesign / WAV未割当')}</small></button>`;
+  }).join('') || '<span class="muted">話者がありません</span>';
+
+  const spk = state.doc.speakers[state.speaker];
+  if (!isObject(spk)) { detail.innerHTML = '<span class="muted">話者を選択してください。</span>'; return; }
+  const wav = speakerWavPath(state.speaker);
+  const field = (labelText, k, ta = false, ph = '') => `<label>${labelText}${ta ? `<textarea data-role-field="${k}" rows="2" placeholder="${html(ph)}">${html(spk[k] || '')}</textarea>` : `<input data-role-field="${k}" value="${html(spk[k] || '')}" placeholder="${html(ph)}">`}</label>`;
+  const attrSelect = (labelText, k, vals) => `<label>${labelText}<select data-role-field="${k}"><option value="">(未指定)</option>${vals.map(v => `<option value="${v}" ${spk[k] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+
+  detail.innerHTML = `<div class="detailTitle">話者の編集 (${html(state.speaker)})</div>
+    <label>話者ID<input data-role-id value="${html(state.speaker)}"></label>
+    ${field('表示名 (name)', 'name')}
+    <label>種別 (kind)<select data-role-field="kind"><option value="narrator" ${spk.kind === 'narrator' ? 'selected' : ''}>narrator（地の文）</option><option value="character" ${spk.kind === 'character' ? 'selected' : ''}>character（登場人物）</option></select></label>
+    ${field('人物像 (bio)', 'bio', true, '人物設定メモ')}
+    ${field('声質説明 (voice_caption)', 'voice_caption', true, '年齢・性別・声高・響きなど声質のみ')}
+    ${field('基本スタイル (default_style)', 'default_style', true, '普段の話し方・テンポ・距離感')}
+    <div class="attrGrid">
+      ${attrSelect('age', 'age', SPEAKER_ATTRS.age)}
+      ${attrSelect('gender', 'gender', SPEAKER_ATTRS.gender)}
+      ${attrSelect('pitch', 'pitch', SPEAKER_ATTRS.pitch)}
+      ${attrSelect('timbre', 'timbre', SPEAKER_ATTRS.timbre)}
+    </div>
+    <div class="voiceButtons">
+      <button type="button" data-action="choose-wav">🎵 参照WAV設定</button>
+      <button type="button" data-action="play-wav" ${!wav ? 'disabled' : ''}>▶ 試聴</button>
+      <button type="button" data-action="remove-wav" ${!wav ? 'disabled' : ''}>割当解除</button>
+    </div>
+    <div class="muted path">${html(wav || 'settings.json での参照WAV未割当（VoiceDesign時不要）')}</div>`;
+}
+
+const speakerOptions = () => Object.entries(state.doc.speakers).map(([id, s]) => `<option value="${html(id)}">${html(s?.name || id)}</option>`).join('');
+
+function filteredIndices() {
+  if (!docOk()) return [];
+  const affected = new Set(state.issues.filter(x => x.index !== null && (x.level === 'error' || x.level === 'warning')).map(x => x.index));
+  const ans = [], term = state.search.toLowerCase();
+  for (let i = 0; i < state.doc.segments.length; i++) {
+    const s = state.doc.segments[i] || {}, role = state.doc.speakers[s.speaker_id] || {};
+    const len = speechLength(s, state.settings);
+    const spkVal = spoken(s, state.settings).value;
+    const tagCount = parseV5Tags(spkVal).tags.length;
+    if (state.filter === 'issues' && !affected.has(i)) continue;
+    if (state.filter === 'long' && !(len !== null && len > state.high)) continue;
+    if (state.filter === 'short' && !(s.segment_type !== 'separator' && len !== null && len < state.low)) continue;
+    if (state.filter === 'tagged' && tagCount === 0) continue;
+    if (state.filter === 'cont' && !s.continuation) continue;
+    if (state.filter === 'review' && !state.reviewIds.has(s.id)) continue;
+    if (state.filter === 'speaker' && s.speaker_id !== state.speaker) continue;
+    if (term && !`${s.text || ''} ${s.tts_text || ''} ${s.style || ''} ${role.name || ''} ${s.id || ''}`.toLowerCase().includes(term)) continue;
+    ans.push(i);
+  }
+  return ans;
+}
+
+function renderTable() {
+  const body = byId('rows');
+  if (!docOk()) {
+    body.innerHTML = '<tr><td colspan="7" class="empty">作品フォルダまたは IrobutaSchemaV5.0 シナリオJSONを開いてください。</td></tr>';
+    byId('pagination').textContent = '';
+    return;
+  }
+  const all = filteredIndices();
+  const pages = Math.max(1, Math.ceil(all.length / state.pageSize));
+  state.page = Math.min(state.page, pages - 1);
+  const slice = all.slice(state.page * state.pageSize, (state.page + 1) * state.pageSize);
+  const selectList = speakerOptions();
+  const pauses = effectivePauses(state.doc, state.settings);
+
+  body.innerHTML = slice.map(i => {
+    const s = state.doc.segments[i];
+    if (!isObject(s)) return `<tr class="invalid"><td>${i + 1}</td><td colspan="6">オブジェクトではない項目です</td></tr>`;
+    const isSep = s.segment_type === 'separator';
+    const iss = state.issues.filter(x => x.index === i);
+    const level = iss.some(x => x.level === 'error') ? 'err' : iss.some(x => x.level === 'warning') ? 'warn' : iss.length ? 'notice' : '';
+    const mark = iss.map(x => x.message).join(' / ');
+    const hasParts = Array.isArray(s.tts_parts);
+    const pause = pauses.get(i);
+    const pauseMs = pause?.ms ?? (Number.isInteger(s.pause_after_ms) ? s.pause_after_ms : Math.round((state.settings.pause ?? 0.28) * 1000));
+    const explicitPause = Object.hasOwn(s, 'pause_after_ms') && s.pause_after_ms != null;
+    const pauseCell = `<td class="pausecell"><div class="pauseEntry"><input type="number" min="0" max="10000" step="1" aria-label="行${i + 1}の間" data-field="pause_after_ms" data-idx="${i}" value="${html(pauseMs)}"><button type="button" class="pauseReset" data-pause-reset="${i}" ${explicitPause ? '' : 'disabled'} title="自動計算に戻す">自動</button></div><small>${html(pause?.kind || (isSep ? '区切り' : '共通'))}</small></td>`;
+
+    const spkRes = isSep ? {value: ''} : spoken(s, state.settings);
+    const parsedTags = isSep ? {ok: true, tags: []} : parseV5Tags(spkRes.value);
+    const charLen = isSep ? null : spokenCharCount(spkRes.value, effectiveFormat(s, state.settings));
+    const lenClass = charLen === null ? '' : (charLen < state.low ? 'short' : charLen > state.high ? 'long' : '');
+    const badgesHtml = parsedTags.tags.map(t => `<span class="tagBadge ${t.kind}">${html(t.kind === 'inline' ? t.raw : t.label)}</span>`).join('');
+    const lenHtml = isSep ? '' : `<span class="lenBadge ${lenClass}">${charLen}文字 (タグ除外)</span>`;
+
+    const rubyEditor = Array.isArray(s.added_ruby) ? s.added_ruby.map((r, j) => isObject(r)
+      ? `<div class="rubyRow"><span>🔖 ${html(r.surface)}《${html(r.reading)}》</span><select aria-label="追加ルビ採用" data-ruby-choice="${i}:${j}">${Object.entries({auto:'auto',kana:'kana',surface:'surface'}).map(([k, lbl]) => `<option value="${k}" ${r.selection === k ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>`
+      : '').join('') : '';
+    const notes = Array.isArray(s.notes) ? s.notes : [];
+    const noteEditor = [...notes, ''].map((note, j) => `<textarea aria-label="notes編集" data-note="${i}:${j}" rows="2" placeholder="[空間] right_close / [効果音] ...">${html(note)}</textarea>`).join('');
+
+    const parentRow = `<tr data-index="${i}" class="${state.selected.has(i) ? 'selected ' : ''}${isSep ? 'separator ' : ''}${level}">
+      <td class="index"><input type="checkbox" data-select="${i}" ${state.selected.has(i) ? 'checked' : ''} aria-label="行${i + 1}を選択"><span>${i + 1}</span><input class="idInput" aria-label="発話ID" data-field="id" data-idx="${i}" value="${html(s.id || '')}"></td>
+      <td>
+        <select data-field="speaker_id" data-idx="${i}" ${isSep ? 'disabled' : ''}>${!Object.hasOwn(state.doc.speakers, s.speaker_id) ? `<option selected value="${html(s.speaker_id || '')}">⚠ ${html(s.speaker_id || '未設定')}</option>` : ''}${selectList.replace(`value="${html(s.speaker_id)}"`, `value="${html(s.speaker_id)}" selected`)}</select>
+        ${isSep ? '<small class="muted">区切り行</small>' : `<label class="contLabel" title="直前の同一話者発話から Preceding Audio で継続生成します"><input type="checkbox" data-cont="${i}" ${s.continuation === true ? 'checked' : ''}> 先行継続</label>`}
+      </td>
+      <td><textarea data-field="text" data-idx="${i}" rows="2" placeholder="${isSep ? '区切りメモ（読み上げない）' : '原文'}">${html(s.text || '')}</textarea></td>
+      <td>
+        ${hasParts ? `<div class="ttsPartNote">tts_parts (${s.tts_parts.length}片に分割済み)</div>` : ''}
+        <textarea data-field="tts_text" data-idx="${i}" rows="2" ${hasParts || isSep ? 'readonly' : ''} placeholder="${isSep ? '—' : '未指定（原文 text を使用）'}">${html(s.tts_text || '')}</textarea>
+        <div class="tagBadges">${lenHtml}${badgesHtml}</div>
+        ${rubyEditor}
+        <details class="notesBox" ${notes.length ? 'open' : ''}><summary>notes メモ${notes.length ? `（${notes.length}件）` : ''}</summary>${noteEditor}</details>
+      </td>
+      <td><textarea data-field="style" data-idx="${i}" rows="2" ${isSep ? 'disabled' : ''} placeholder="${isSep ? '—' : 'default_style のみ'}">${html(s.style || '')}</textarea></td>
+      ${pauseCell}
+      <td class="statuscell" title="${html(mark)}">
+        <span>${level === 'err' ? '⛔' : level === 'warn' ? '⚠️' : level === 'notice' ? '●' : '✓'}</span>
+        <small>${html(mark || '正常')}</small>
+        ${!isSep && !hasParts ? `<button type="button" class="tiny" data-split="${i}" title="安全な切れ目で2発話へ分割">✂ 分割</button>` : ''}
+        ${state.reviewIds.has(s.id) ? `<button type="button" class="tiny" data-reviewed="${html(s.id)}">確認済</button>` : ''}
+      </td>
+    </tr>`;
+
+    if (!hasParts) return parentRow;
+    const partRows = s.tts_parts.map((part, j) => {
+      const key = `${i}:${j}`, partChecked = state.partSelected.has(key);
+      const partOk = parseV5Tags(part).ok;
+      return `<tr class="partrow ${partChecked ? 'selected ' : ''}${partOk ? '' : 'err'}" data-index="${i}" data-tts-part="${j}">
+        <td class="index"><input type="checkbox" data-part-select="${key}" ${partChecked ? 'checked' : ''}><span>↳ ${j + 1}/${s.tts_parts.length}</span></td>
+        <td><small>${html(state.doc.speakers[s.speaker_id]?.name || s.speaker_id || '')}</small></td>
+        <td><div class="sourceReadOnly">${html(s.text || '')}</div></td>
+        <td><textarea rows="2" data-tts-part-field="${i}:${j}">${html(part)}</textarea><div class="tagBadges"><span class="lenBadge">${spokenCharCount(part, effectiveFormat(s, state.settings))}文字</span></div></td>
+        <td><small>${html(s.style || '—')}</small></td>
+        <td class="pausecell"><small>${j === s.tts_parts.length - 1 ? `${html(pauseMs)}ms` : '0ms（分割片）'}</small></td>
+        <td class="statuscell"><small>${partOk ? '正常片' : '⚠ タグエラー'}</small></td>
+      </tr>`;
+    }).join('');
+    return parentRow + partRows;
+  }).join('') || '<tr><td colspan="7" class="empty">該当する行はありません。</td></tr>';
+
+  byId('pagination').textContent = `${all.length}件｜${state.page + 1}/${pages}ページ`;
+  byId('prev').disabled = state.page <= 0;
+  byId('next').disabled = state.page >= pages - 1;
+  byId('selection').textContent = `${state.selected.size}行 / ${state.partSelected.size}TTS片 選択`;
+}
+
+function renderIssues() {
+  const list = byId('issues'), issues = state.issues;
+  const errors = issues.filter(x => x.level === 'error').length;
+  const warnings = issues.filter(x => x.level === 'warning').length + state.wavIssues.length;
+  const notices = issues.filter(x => x.level === 'notice').length;
+  byId('issueCount').textContent = state.doc ? `エラー ${errors}件 · 警告 ${warnings}件 · 参考 ${notices}件` : '未読込';
+  list.innerHTML = issues.slice(0, 120).map(x => `<button class="issue ${x.level}" ${x.index === null ? 'disabled' : ''} data-jump="${x.index}">${x.index === null ? '全体' : `${x.index + 1}行`}：${html(x.message)}</button>`).join('') || `<span class="muted">${state.doc ? 'エラー・警告はありません。' : 'JSONを開くと検査結果を表示します。'}</span>`;
+  if (issues.length > 120) list.innerHTML += `<div class="muted">ほか ${issues.length - 120} 件</div>`;
+  if (state.wavIssues.length) list.innerHTML += state.wavIssues.map(x => `<div class="issue warning">🎵 ${html(x)}</div>`).join('');
+}
+
+function commitField(idx, key, value) {
+  if (!docOk() || !isObject(state.doc.segments[idx])) return;
+  const next = clone(state.doc), s = next.segments[idx];
+  if (key === 'tts_text' && Object.hasOwn(s, 'tts_parts')) delete s.tts_parts;
+  if (key === 'pause_after_ms') {
+    if (value === '') { delete s.pause_after_ms; change(next, `行${idx + 1}の間を自動へリセット`); return; }
+    const num = Number(value);
+    if (!Number.isSafeInteger(num) || num < 0 || num > 10000) throw Error('間は 0〜10000 の整数を指定してください');
+    s.pause_after_ms = num;
+    change(next, `行${idx + 1}の pause_after_ms を更新`);
+    return;
+  }
+  if (value === '') {
+    if (['text','speaker_id','id'].includes(key)) s[key] = ''; else delete s[key];
+  } else {
+    s[key] = value;
+  }
+  change(next, `行${idx + 1}の ${key} を更新`);
+}
+
+function commitTtsPart(index, partIndex, value) {
+  const s = state.doc?.segments?.[index];
+  if (!s || !Array.isArray(s.tts_parts)) throw Error('tts_parts がありません');
+  if (!value.trim()) throw Error('TTS分割片を空にはできません');
+  const next = clone(state.doc), seg = next.segments[index];
+  seg.tts_parts[partIndex] = value;
+  seg.tts_text = seg.tts_parts.join('');
+  change(next, `TTS片${partIndex + 1}を更新`, null, null, [seg.id]);
+}
+
+function insertTextAtActiveTarget(insertStr) {
+  if (!activeTextTarget || activeTextTarget.readOnly) {
+    alert('挿入先の TTS text 欄をクリックしてください。');
+    return;
+  }
+  const el = activeTextTarget, idx = Number(el.dataset.idx);
+  const seg = state.doc?.segments?.[idx];
+  if (!seg) return;
+  let value = el.value, start = el.selectionStart ?? value.length, end = el.selectionEnd ?? value.length;
+  if (!value.trim() && el.dataset.field === 'tts_text') {
+    const initial = spoken(seg, state.settings);
+    if (initial.warnings.length) { alert('ルビを確認してから挿入してください: ' + initial.warnings.join('、')); return; }
+    value = initial.value;
+    start = end = value.length;
+  }
+  const updated = value.slice(0, start) + insertStr + value.slice(end);
+  if (el.dataset.ttsPartField) {
+    const [i, j] = el.dataset.ttsPartField.split(':').map(Number);
+    commitTtsPart(i, j, updated);
+  } else {
+    commitField(idx, 'tts_text', updated);
+  }
+  activeTextTarget = null;
+}
+
+function wrapSelectionWithScope(tagName) {
+  if (!SCOPED_TAG_SET.has(tagName)) return;
+  if (!activeTextTarget || activeTextTarget.readOnly) {
+    alert('囲む範囲を TTS text 欄でドラッグ選択してください。');
+    return;
+  }
+  const el = activeTextTarget, idx = Number(el.dataset.idx);
+  const seg = state.doc?.segments?.[idx];
+  if (!seg) return;
+  let value = el.value, start = el.selectionStart ?? 0, end = el.selectionEnd ?? 0;
+  if (!value.trim() && el.dataset.field === 'tts_text') {
+    const initial = spoken(seg, state.settings);
+    value = initial.value;
+    start = 0; end = value.length;
+  }
+  if (start === end || !value.slice(start, end).trim()) {
+    alert(`TTS text 欄で <${tagName}>...</${tagName}> で囲みたい文字範囲を選択してください。`);
+    return;
+  }
+  const wrapped = `${value.slice(0, start)}<${tagName}>${value.slice(start, end)}</${tagName}>${value.slice(end)}`;
+  if (el.dataset.ttsPartField) {
+    const [i, j] = el.dataset.ttsPartField.split(':').map(Number);
+    commitTtsPart(i, j, wrapped);
+  } else {
+    commitField(idx, 'tts_text', wrapped);
+  }
+  activeTextTarget = null;
+}
+
+function undo() {
+  if (state.saving || !state.undo.length) return;
+  state.redo.push(snapshot());
+  restoreSnapshot(state.undo.pop());
+  state.dirty = true;
+  state.selected.clear(); state.partSelected.clear();
+  refresh(); inform('Undoしました');
+}
+
+function redo() {
+  if (state.saving || !state.redo.length) return;
+  state.undo.push(snapshot());
+  restoreSnapshot(state.redo.pop());
+  state.dirty = true;
+  state.selected.clear(); state.partSelected.clear();
+  refresh(); inform('Redoしました');
+}
+
+/* File / Folder / WAV / ZIP I/O */
+const bytes = text => new TextEncoder().encode(text);
+function safePath(p) {
+  return typeof p === 'string' && p.length > 0 && !p.startsWith('/') && !p.includes('\\') &&
+    !p.split('/').some(x => !x || x === '.' || x === '..') && !p.includes(':');
+}
+async function handleForPath(dir, path, create = false) {
+  if (!safePath(path)) throw Error('無効な相対パス: ' + path);
+  const bits = path.split('/');
+  let current = dir;
+  for (const part of bits.slice(0, -1)) current = await current.getDirectoryHandle(part, {create});
+  return current.getFileHandle(bits[bits.length - 1], {create});
+}
+function referencedWavs(cfg) {
+  const refs = new Set();
+  for (const p of Object.values(cfg?.voices || {})) if (p) refs.add(p);
+  return refs;
+}
+async function fileForPath(path) {
+  if (state.pendingWavs.has(path)) return state.pendingWavs.get(path);
+  if (state.newLoadedWavs.has(path)) return state.newLoadedWavs.get(path);
+  if (state.folder) { try { return await (await handleForPath(state.folder, path)).getFile(); } catch {} }
+  return null;
+}
+async function auditWavs() {
+  const snap = state.settings;
+  const issues = [];
+  for (const path of referencedWavs(snap)) {
+    try {
+      const f = await fileForPath(path);
+      if (!f) issues.push(`settings.voices のWAVが見つかりません: ${path}`);
+      else await checkWav(f);
+    } catch (e) { issues.push(`${path}: ${e.message}`); }
+  }
+  if (state.settings === snap) { state.wavIssues = issues; renderIssues(); }
+}
+async function checkWav(file) {
+  if (!file || !Number.isFinite(file.size) || file.size < 44) throw Error('WAV長さが不正です');
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const sig = arr => String.fromCharCode(...arr);
+  if (sig(head.subarray(0, 4)) !== 'RIFF' || sig(head.subarray(8, 12)) !== 'WAVE') throw Error('RIFF/WAVE形式のWAVを指定してください');
+}
+async function playWav(path) {
+  const f = await fileForPath(path);
+  if (!f) throw Error('WAVが見つかりません（作品フォルダを開き直してください）');
+  const url = URL.createObjectURL(f), a = byId('audio');
+  if (a.src.startsWith('blob:')) URL.revokeObjectURL(a.src);
+  a.src = url; byId('audioTitle').textContent = path; byId('audioDialog').showModal(); a.play().catch(() => {});
+}
+async function existingFileRecord(folder, path) {
+  try {
+    const h = await handleForPath(folder, path, false);
+    return {exists: true, bytes: new Uint8Array(await (await h.getFile()).arrayBuffer())};
+  } catch (e) { if (e.name === 'NotFoundError') return {exists: false, bytes: null}; throw e; }
+}
+async function writeToPath(folder, path, contents) {
+  const h = await handleForPath(folder, path, true);
+  const w = await h.createWritable();
+  try { await w.write(contents); await w.close(); } catch (e) { try { await w.abort(); } catch {} throw e; }
+}
+async function removeFileForPath(folder, path) {
+  if (!safePath(path)) throw Error('無効な相対パス: ' + path);
+  const bits = path.split('/');
+  let dir = folder;
+  for (const p of bits.slice(0, -1)) dir = await dir.getDirectoryHandle(p);
+  await dir.removeEntry(bits[bits.length - 1]);
+}
+function saveJsonBlob(obj = state.doc) { return new Blob([JSON.stringify(obj, null, 2) + '\n'], {type: 'application/json;charset=utf-8'}); }
+function download(blob, name) {
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function checkBeforeSave() {
+  const errs = diagnostics(state.doc, state.settings, state.low, state.high).filter(x => x.level === 'error');
+  return !errs.length || confirm(`エラーが ${errs.length} 件残っています。編集中の scenario.json として保存しますか？`);
+}
+async function saveToFolder(folder) {
+  if (state.saving) throw Error('保存処理中です');
+  if (!checkBeforeSave()) return;
+  state.saving = true;
+  try {
+    const refs = referencedWavs(state.settings);
+    for (const p of refs) if (!safePath(p)) throw Error('参照WAVパス不正: ' + p);
+    const isOtherFolder = !state.folder || (typeof folder.isSameEntry === 'function' && !(await folder.isSameEntry(state.folder)));
+    const copies = new Map([...state.pendingWavs].filter(([p]) => refs.has(p)));
+    if (isOtherFolder) {
+      for (const p of refs) {
+        if (!copies.has(p)) {
+          const source = await fileForPath(p);
+          if (!source) throw Error('参照WAVが見つからず、別フォルダに保存できません: ' + p);
+          copies.set(p, source);
+        }
+      }
+    }
+    const ops = [];
+    for (const [p, file] of copies) {
+      await checkWav(file);
+      ops.push({path: p, contents: file, prior: await existingFileRecord(folder, p)});
+    }
+    ops.push({path: 'settings.json', contents: saveJsonBlob(state.settings), prior: await existingFileRecord(folder, 'settings.json')});
+    ops.push({path: 'scenario.json', contents: saveJsonBlob(state.doc), prior: await existingFileRecord(folder, 'scenario.json')});
+    const attempted = [];
+    try {
+      for (const op of ops) {
+        attempted.push(op);
+        await writeToPath(folder, op.path, op.contents);
+      }
+    } catch (err) {
+      for (const op of attempted.reverse()) {
+        try {
+          if (op.prior.exists) await writeToPath(folder, op.path, op.prior.bytes);
+          else await removeFileForPath(folder, op.path);
+        } catch {}
+      }
+      throw Error('作品フォルダへの保存に失敗しました（復元を試行済み）: ' + err.message);
+    }
+    state.folder = folder; state.filename = 'scenario.json';
+    state.pendingWavs.clear(); state.undo = []; state.redo = []; state.dirty = false;
+    refresh();
+    inform('作品フォルダへ scenario.json / settings.json を保存しました');
+  } finally { state.saving = false; }
+}
+async function save() {
+  if (!docOk()) return;
+  if (state.folder) return saveToFolder(state.folder);
+  if (!checkBeforeSave()) return;
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({suggestedName: 'scenario.json', types: [{description: 'JSON', accept: {'application/json': ['.json']}}]});
+      const w = await h.createWritable(); await w.write(saveJsonBlob()); await w.close();
+      state.dirty = false; refresh(); inform('scenario.json を保存しました'); return;
+    } catch (e) { if (e.name === 'AbortError') return; throw e; }
+  }
+  download(saveJsonBlob(), 'scenario.json');
+  state.dirty = false; refresh(); inform('scenario.json を書き出しました');
+}
+async function chooseFolder() {
+  if (!window.showDirectoryPicker) { alert('Chrome / Edge のフォルダAPIが必要です。JSONを開くをご利用ください。'); return; }
+  try {
+    const folder = await showDirectoryPicker({mode: 'readwrite'});
+    const sFile = await (await folder.getFileHandle('scenario.json')).getFile();
+    const doc = JSON.parse(await sFile.text());
+    let cfg = null;
+    try {
+      const cFile = await (await folder.getFileHandle('settings.json')).getFile();
+      cfg = JSON.parse(await cFile.text());
+    } catch {}
+    loadDoc(doc, 'scenario.json', folder, cfg);
+  } catch (e) { if (e.name !== 'AbortError') alert('フォルダを開けません: ' + e.message); }
+}
+function crc32(data) { let c = ~0; for (const b of data) { c ^= b; for (let i = 0; i < 8; i++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0); } return (~c) >>> 0; }
+function zipStore(files) {
+  const chunks = [], cd = []; let offset = 0;
+  for (const [name, data] of files) {
+    const nb = bytes(name), crc = crc32(data);
+    const h = new Uint8Array(30 + nb.length), v = new DataView(h.buffer);
+    v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true);
+    v.setUint32(14, crc, true); v.setUint32(18, data.length, true); v.setUint32(22, data.length, true); v.setUint16(26, nb.length, true);
+    h.set(nb, 30); chunks.push(h, data);
+    const c = new Uint8Array(46 + nb.length), cv = new DataView(c.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, nb.length, true); cv.setUint32(42, offset, true);
+    c.set(nb, 46); cd.push(c); offset += h.length + data.length;
+  }
+  const cdSize = cd.reduce((n, x) => n + x.length, 0), end = new Uint8Array(22), e = new DataView(end.buffer);
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  return new Blob([...chunks, ...cd, end], {type: 'application/zip'});
+}
+async function exportZip() {
+  if (!docOk() || !checkBeforeSave()) return;
+  const entries = [
+    ['scenario.json', bytes(JSON.stringify(state.doc, null, 2) + '\n')],
+    ['settings.json', bytes(JSON.stringify(state.settings, null, 2) + '\n')]
+  ];
+  const missing = [];
+  for (const path of referencedWavs(state.settings)) {
+    if (!safePath(path)) { missing.push(path); continue; }
+    const file = await fileForPath(path);
+    if (!file) missing.push(path);
+    else entries.push([path, new Uint8Array(await file.arrayBuffer())]);
+  }
+  if (missing.length) { alert('参照WAVが見つかりません:\n' + missing.join('\n')); return; }
+  download(zipStore(entries), 'irobuta-project.zip');
+  inform('ZIP (scenario.json + settings.json + WAV) を書き出しました');
+}
+
+function assignRoleWav(key, file) {
+  if (!file || !/\.wav$/i.test(file.name)) throw Error('WAVファイルを選択してください');
+  const nextSettings = clone(state.settings);
+  let wavKey = key === '__shared__' ? 'voice_a' : (key.replace(/[^A-Za-z0-9_-]/g, '_') || 'voice');
+  if (key !== '__shared__' && wavKey === 'design') wavKey = 'voice_design';
+  const path = `voices/${wavKey}.wav`;
+  nextSettings.voices = {...(nextSettings.voices || {}), [wavKey]: path};
+  if (key === '__shared__') {
+    state.stagedShared = {path, file};
+    byId('g_shared_wav').value = path;
+    state.pendingWavs.set(path, file);
+    return;
+  }
+  nextSettings.voiceMode = 'clone';
+  if (nextSettings.reading === 'cast') {
+    nextSettings.speakerVoices = {...(nextSettings.speakerVoices || {}), [key]: wavKey};
+  }
+  const pending = new Map(state.pendingWavs);
+  pending.set(path, file);
+  change(clone(state.doc), `話者 ${key} に参照WAVを割当`, pending, nextSettings);
+}
+
+function settingsDialog() {
+  state.stagedShared = null;
+  const s = state.settings;
+  byId('g_title').value = s.title || '';
+  byId('g_reading').value = s.reading || 'cast';
+  byId('g_voiceMode').value = s.voiceMode || 'design';
+  byId('g_continuationMode').value = s.continuationMode || 'off';
+  byId('g_baseVoiceCaption').value = s.baseVoiceCaption || '';
+  byId('g_style').checked = Boolean(s.style);
+  byId('g_seed').value = s.seed ?? 314;
+  byId('g_steps').value = s.steps ?? 40;
+  byId('g_pause').value = s.pause ?? 0.28;
+  byId('g_durationScale').value = s.durationScale ?? 1.0;
+  byId('g_format').value = s.textOptions?.format || 'aozora';
+  byId('g_cfgGuidanceMode').value = s.cfgGuidanceMode || 'independent';
+  byId('g_low').value = state.low;
+  byId('g_high').value = state.high;
+  byId('g_shared_wav').value = s.voices?.voice_a || '';
+  byId('settingsDialog').showModal();
+}
+
+function collectDialogSettings() {
+  const obj = clone(state.settings);
+  obj.title = byId('g_title').value.trim() || '新しい朗読';
+  obj.reading = byId('g_reading').value;
+  obj.voiceMode = byId('g_voiceMode').value;
+  obj.continuationMode = byId('g_continuationMode').value;
+  obj.baseVoiceCaption = byId('g_baseVoiceCaption').value;
+  obj.style = byId('g_style').checked;
+  obj.seed = Number(byId('g_seed').value);
+  obj.steps = Number(byId('g_steps').value);
+  obj.pause = Number(byId('g_pause').value);
+  obj.durationScale = Number(byId('g_durationScale').value);
+  obj.cfgGuidanceMode = byId('g_cfgGuidanceMode').value;
+  obj.textOptions = {format: byId('g_format').value};
+  if (!Number.isInteger(obj.seed) || obj.seed < 0 || obj.seed > 2147483647) throw Error('seed は 0〜2147483647 の整数が必要です');
+  if (!Number.isInteger(obj.steps) || obj.steps < 1 || obj.steps > 120) throw Error('steps は 1〜120 の整数が必要です');
+  if (!Number.isFinite(obj.pause) || obj.pause < 0 || obj.pause > 10) throw Error('pause は 0〜10 秒が必要です');
+  if (!Number.isFinite(obj.durationScale) || obj.durationScale < 0.5 || obj.durationScale > 2.0) throw Error('durationScale は 0.5〜2.0 が必要です');
+  return obj;
+}
+
+function applySettings() {
+  const obj = collectDialogSettings();
+  const low = Number(byId('g_low').value), high = Number(byId('g_high').value);
+  if (!Number.isInteger(low) || !Number.isInteger(high) || low < 1 || low >= high) throw Error('短文・長文の文字数目安が不正です');
+  const pending = new Map(state.pendingWavs);
+  if (state.stagedShared) {
+    obj.voices = {...(obj.voices || {}), voice_a: state.stagedShared.path};
+    pending.set(state.stagedShared.path, state.stagedShared.file);
+  }
+  state.low = low; state.high = high;
+  change(clone(state.doc), '生成設定 (settings.json) を更新', pending, obj);
+  state.stagedShared = null;
+  byId('settingsDialog').close();
+}
+
+function getMergeIndices() {
+  const arr = [...state.selected].sort((a, b) => a - b);
+  if (!arr.length) throw Error('結合する行を選択してください');
+  if (arr.length === 1) {
+    if (arr[0] >= state.doc.segments.length - 1) throw Error('最後の行とは結合できません');
+    return [arr[0], arr[0] + 1];
+  }
+  for (let i = 1; i < arr.length; i++) if (arr[i] !== arr[i - 1] + 1) throw Error('連続した行だけ結合できます');
+  return arr;
+}
+
+function doMerge() {
+  const indices = getMergeIndices();
+  const forced = byId('forceMergeToggle').checked;
+  if (forced) {
+    const r = forceMerge(state.doc, indices[0], indices[indices.length - 1], state.settings);
+    if (!confirm(`⚠ 強制結合：${indices.length}行\n${r.warnings.join('\n') || '強制結合します'}\n実行しますか？`)) return;
+    state.selected.clear();
+    change(r.project, `⚠ ${indices.length}行を強制結合`, null, null, r.touchedIds);
+    return;
+  }
+  let next = clone(state.doc);
+  const warnings = [], touched = [];
+  for (let k = 0; k < indices.length - 1; k++) {
+    const r = manualMerge(next, indices[0], state.settings);
+    next = r.project;
+    warnings.push(...r.warnings);
+    touched.push(...r.touchedIds);
+  }
+  if (!confirm(`行${indices[0] + 1}〜${indices[indices.length - 1] + 1}を結合します。\n${warnings.join('\n') || '安全条件を確認しました'}\n実行しますか？`)) return;
+  state.selected.clear();
+  change(next, `${indices.length}行を結合`, null, null, touched);
+}
+
+function doAuto() {
+  const allIndices = [...state.selected];
+  const indices = allIndices.length ? [...new Set(allIndices)].sort((a, b) => a - b) : null;
+  const forced = byId('forceMergeToggle').checked;
+  const p = planAuto(state.doc, state.low, state.high, indices, {forceMerge: forced}, state.settings);
+  const msg = `${forced ? '⚠ 強制結合モード\n' : ''}基準: 短文 ${state.low}文字未満 / 長文 ${state.high}文字超 (タグ除外)\n結合候補: ${p.logs.length}件\n${p.logs.slice(0, 25).join('\n') || 'なし'}\n\n維持: ${p.skips.length}件\n${p.skips.slice(0, 12).join('\n')}`;
+  if (!p.logs.length) { alert(msg + '\n\n自動で安全に結合できる発話はありません。'); return; }
+  if (confirm(msg + '\n\nこの自動整形を適用しますか？（Undo可能）')) {
+    state.selected.clear();
+    change(p.project, '自動整形', null, null, p.touchedIds);
+  }
+}
+
+function applyLengthLimits() {
+  const low = Number(byId('shortLimit').value), high = Number(byId('longLimit').value);
+  if (!Number.isSafeInteger(low) || !Number.isSafeInteger(high) || low < 1 || low >= high) {
+    byId('shortLimit').value = state.low; byId('longLimit').value = state.high;
+    alert('短文・長文の文字数は正の整数で 短文 < 長文 にしてください'); return;
+  }
+  state.low = low; state.high = high; state.page = 0; refresh();
+  inform(`検査基準を更新: 短文 < ${low}文字 / 長文 > ${high}文字 (タグ除外)`);
+}
+
+function updateStickyOffsets() {
+  document.documentElement.style.setProperty('--header-height', `${Math.ceil(byId('appHeader').getBoundingClientRect().height)}px`);
+  document.documentElement.style.setProperty('--editor-dock-height', `${Math.ceil(byId('editorDock').getBoundingClientRect().height)}px`);
+}
+if (typeof ResizeObserver !== 'undefined') {
+  const so = new ResizeObserver(updateStickyOffsets);
+  so.observe(byId('appHeader')); so.observe(byId('editorDock'));
+} else window.addEventListener('resize', updateStickyOffsets);
+updateStickyOffsets();
+
+// Event wiring
+byId('folderBtn').addEventListener('click', () => chooseFolder());
+byId('jsonBtn').addEventListener('click', () => byId('jsonPicker').click());
+byId('jsonPicker').addEventListener('change', async e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  try { loadDoc(JSON.parse(await f.text()), f.name); } catch (err) { alert('JSON読込エラー: ' + err.message); }
+  e.target.value = '';
+});
+byId('saveBtn').addEventListener('click', () => save().catch(e => alert('保存エラー: ' + e.message)));
+byId('saveAsBtn').addEventListener('click', async () => {
+  try {
+    if (window.showDirectoryPicker) { const folder = await showDirectoryPicker({mode: 'readwrite'}); await saveToFolder(folder); }
+    else alert('フォルダ保存は Chrome / Edge のフォルダAPIが必要です。');
+  } catch (e) { if (e.name !== 'AbortError') alert('保存エラー: ' + e.message); }
+});
+byId('zipBtn').addEventListener('click', () => exportZip().catch(e => alert('ZIP出力エラー: ' + e.message)));
+byId('settingsBtn').addEventListener('click', settingsDialog);
+byId('settingsSave').addEventListener('click', () => { try { applySettings(); } catch (e) { alert(e.message); } });
+byId('settingsCancel').addEventListener('click', () => { state.stagedShared = null; byId('settingsDialog').close(); });
+byId('settingsImport').addEventListener('click', () => byId('settingsPicker').click());
+byId('settingsPicker').addEventListener('change', async e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  try {
+    const parsed = JSON.parse(await f.text());
+    if (!isObject(parsed)) throw Error('settings.json はオブジェクトが必要です');
+    const legacy = ['baseCaption','acting','emotion','narratorEmotion'].filter(k => Object.hasOwn(parsed, k));
+    if (legacy.length) throw Error('旧 Koebuta v3 設定キー (' + legacy.join(', ') + ') は非対応です');
+    const allowed = new Set(Object.keys(DEFAULT_SETTINGS));
+    const unknown = Object.keys(parsed).filter(k => !allowed.has(k));
+    if (unknown.length) throw Error('未対応の settings.json キーがあります: ' + unknown.join(', '));
+    const merged = {...clone(DEFAULT_SETTINGS), ...parsed};
+    change(clone(state.doc), 'settings.json を読込', null, merged);
+    settingsDialog();
+  } catch (err) { alert('settings.json 読込エラー: ' + err.message); }
+  e.target.value = '';
+});
+byId('settingsExport').addEventListener('click', () => {
+  try {
+    const obj = collectDialogSettings();
+    state.settings = obj;
+    download(saveJsonBlob(obj), 'settings.json');
+    inform('settings.json を書き出しました');
+  } catch (err) { alert(err.message); }
+});
+byId('sharedChoose').addEventListener('click', () => { state.wavTarget = '__shared__'; byId('wavPicker').click(); });
+byId('sharedPlay').addEventListener('click', () => playWav(byId('g_shared_wav').value).catch(e => alert(e.message)));
+byId('sharedRemove').addEventListener('click', () => {
+  state.stagedShared = null;
+  byId('g_shared_wav').value = '';
+  const next = clone(state.settings);
+  if (next.voices) delete next.voices.voice_a;
+  state.settings = next;
+  inform('共有WAVの指定を解除しました');
+});
+byId('wavPicker').addEventListener('change', async e => {
+  const file = e.target.files?.[0]; if (!file) return;
+  try { await checkWav(file); assignRoleWav(state.wavTarget, file); } catch (err) { alert(err.message); }
+  e.target.value = '';
+});
+byId('speakers').addEventListener('click', e => {
+  const b = e.target.closest('[data-speaker]'); if (!b) return;
+  state.speaker = b.dataset.speaker; renderSpeakers(); if (state.filter === 'speaker') renderTable();
+});
+byId('speakerDetail').addEventListener('change', e => {
+  if (!docOk()) return;
+  const el = e.target;
+  if (el.dataset.roleId !== undefined) {
+    const old = state.speaker, newId = el.value.trim();
+    if (newId === old) return;
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(newId) || Object.hasOwn(state.doc.speakers, newId)) {
+      alert('英数字・_・- を使い、既存と重複しない話者IDにしてください'); renderSpeakers(); return;
+    }
+    const next = clone(state.doc), before = next.speakers; next.speakers = {};
+    for (const [k, v] of Object.entries(before)) next.speakers[k === old ? newId : k] = v;
+    for (const s of next.segments) if (s?.speaker_id === old) s.speaker_id = newId;
+    const nextCfg = clone(state.settings);
+    if (nextCfg.speakerVoices && Object.hasOwn(nextCfg.speakerVoices, old)) {
+      nextCfg.speakerVoices[newId] = nextCfg.speakerVoices[old];
+      delete nextCfg.speakerVoices[old];
+    }
+    state.speaker = newId;
+    change(next, '話者IDを変更', null, nextCfg);
+    return;
+  }
+  const key = el.dataset.roleField; if (!key) return;
+  const next = clone(state.doc);
+  if (!el.value) delete next.speakers[state.speaker][key];
+  else next.speakers[state.speaker][key] = el.value;
+  change(next, `話者 ${state.speaker} の ${key} を変更`);
+});
+byId('speakerDetail').addEventListener('click', e => {
+  const b = e.target.closest('[data-action]'); if (!b) return;
+  const action = b.dataset.action;
+  if (action === 'choose-wav') { state.wavTarget = state.speaker; byId('wavPicker').click(); }
+  if (action === 'play-wav') playWav(speakerWavPath(state.speaker)).catch(err => alert(err.message));
+  if (action === 'remove-wav') {
+    const nextCfg = clone(state.settings);
+    const prof = nextCfg.speakerVoices?.[state.speaker] || state.speaker;
+    if (nextCfg.speakerVoices) delete nextCfg.speakerVoices[state.speaker];
+    if (nextCfg.voices && prof !== 'voice_a') delete nextCfg.voices[prof];
+    change(clone(state.doc), `話者 ${state.speaker} のWAV割当解除`, null, nextCfg);
+  }
+});
+
+byId('rows').addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.note || el.dataset.rubyChoice) {
+    const [i, j] = (el.dataset.note || el.dataset.rubyChoice).split(':').map(Number);
+    const next = clone(state.doc), row = next.segments[i];
+    if (el.dataset.note) {
+      const notes = Array.isArray(row.notes) ? row.notes : [];
+      if (el.value === '') notes.splice(j, 1); else notes[j] = el.value;
+      if (notes.length) row.notes = notes; else delete row.notes;
+    } else {
+      row.added_ruby[j].selection = el.value;
+    }
+    change(next, 'notes / added_ruby を更新', null, null, [row.id]);
+    return;
+  }
+  if (el.dataset.cont !== undefined) {
+    const i = Number(el.dataset.cont), next = clone(state.doc), row = next.segments[i];
+    if (el.checked) row.continuation = true; else delete row.continuation;
+    change(next, `行${i + 1}の continuation を更新`, null, null, [row.id]);
+    return;
+  }
+  if (el.dataset.field) {
+    try { commitField(Number(el.dataset.idx), el.dataset.field, el.value); }
+    catch (err) { alert(err.message); renderTable(); }
+  }
+  if (el.dataset.ttsPartField) {
+    try { const [i, j] = el.dataset.ttsPartField.split(':').map(Number); commitTtsPart(i, j, el.value); }
+    catch (err) { alert(err.message); renderTable(); }
+  }
+});
+
+byId('rows').addEventListener('click', e => {
+  if (e.target.matches('[data-pause-reset]')) {
+    try { commitField(Number(e.target.dataset.pauseReset), 'pause_after_ms', ''); }
+    catch (err) { alert(err.message); renderTable(); }
+    return;
+  }
+  if (e.target.matches('[data-split]')) {
+    try {
+      const idx = Number(e.target.dataset.split);
+      const r = manualSplit(state.doc, idx, state.settings);
+      change(r.project, `行${idx + 1}を分割` + (r.warnings.length ? `（${r.warnings.join('・')}）` : ''), null, null, r.touchedIds);
+    } catch (err) { alert('分割できません: ' + err.message); }
+    return;
+  }
+  if (e.target.matches('[data-select]')) {
+    const idx = Number(e.target.dataset.select), checked = e.target.checked;
+    state.partSelected.clear();
+    if (e.shiftKey && state.lastClicked != null) {
+      for (let k = Math.min(idx, state.lastClicked); k <= Math.max(idx, state.lastClicked); k++) {
+        if (checked) state.selected.add(k); else state.selected.delete(k);
+      }
+    } else if (checked) state.selected.add(idx); else state.selected.delete(idx);
+    state.lastClicked = idx;
+    renderTable();
+    return;
+  }
+  if (e.target.matches('[data-part-select]')) {
+    state.selected.clear(); state.lastClicked = null;
+    const key = e.target.dataset.partSelect;
+    if (e.target.checked) state.partSelected.add(key); else state.partSelected.delete(key);
+    renderTable();
+    return;
+  }
+  const rev = e.target.closest('[data-reviewed]');
+  if (rev) {
+    state.reviewIds.delete(rev.dataset.reviewed);
+    renderTable();
+    inform(`発話 ${rev.dataset.reviewed} を確認済みにしました`);
+  }
+});
+
+byId('rows').addEventListener('focusin', e => { if (e.target.tagName === 'TEXTAREA') e.target.classList.add('focused'); });
+byId('rows').addEventListener('focusout', e => { if (e.target.tagName === 'TEXTAREA') e.target.classList.remove('focused'); });
+
+for (const evName of ['focusin','input','keyup','mouseup','select']) {
+  byId('rows').addEventListener(evName, e => {
+    const el = e.target;
+    if (el.dataset.field === 'tts_text' || el.dataset.ttsPartField) {
+      activeTextTarget = {
+        dataset: {...el.dataset},
+        value: el.value,
+        selectionStart: el.selectionStart,
+        selectionEnd: el.selectionEnd,
+        readOnly: el.readOnly
+      };
+    }
+  });
+}
+
+byId('v5TagToolbar').addEventListener('click', e => {
+  const insBtn = e.target.closest('[data-insert-inline]');
+  if (insBtn) { insertTextAtActiveTarget(insBtn.dataset.insertInline); return; }
+  const wrapBtn = e.target.closest('[data-wrap-scope]');
+  if (wrapBtn) { wrapSelectionWithScope(wrapBtn.dataset.wrapScope); return; }
+});
+byId('insertInlineBtn').addEventListener('click', () => {
+  const custom = byId('customInlineInput').value.trim();
+  let tag = byId('inlineTagSelect').value;
+  if (custom) {
+    const raw = custom.startsWith('[') && custom.endsWith(']') ? custom : `[${custom.replace(/^\[|\]$/g, '')}]`;
+    const check = parseV5Tags(raw);
+    if (!check.ok || check.tags.length !== 1 || check.tags[0].kind !== 'inline') {
+      alert('カスタムインラインタグは英語（ASCII）文字のみ使用できます: ' + (check.error || '書式不正'));
+      return;
+    }
+    tag = raw;
+  }
+  insertTextAtActiveTarget(tag);
+});
+
+byId('search').addEventListener('input', e => { state.search = e.target.value; state.page = 0; renderTable(); });
+byId('filter').addEventListener('change', e => { state.filter = e.target.value; state.page = 0; renderTable(); });
+for (const id of ['shortLimit','longLimit']) byId(id).addEventListener('change', applyLengthLimits);
+byId('prev').addEventListener('click', () => { state.page--; renderTable(); });
+byId('next').addEventListener('click', () => { state.page++; renderTable(); });
+byId('mergeBtn').addEventListener('click', () => { try { doMerge(); } catch (e) { alert('結合できません: ' + e.message); } });
+byId('autoBtn').addEventListener('click', () => { try { doAuto(); } catch (e) { alert('自動整形エラー: ' + e.message); } });
+byId('undoBtn').addEventListener('click', undo);
+byId('redoBtn').addEventListener('click', redo);
+byId('issues').addEventListener('click', e => {
+  const el = e.target.closest('[data-jump]'); if (!el || el.disabled) return;
+  const i = Number(el.dataset.jump);
+  state.filter = 'all'; state.search = ''; byId('filter').value = 'all'; byId('search').value = '';
+  state.page = Math.floor(i / state.pageSize); renderTable();
+  const tr = byId('rows').querySelector(`tr[data-index="${i}"]`);
+  if (tr) { tr.scrollIntoView({behavior: 'smooth', block: 'center'}); tr.classList.add('flash'); }
+});
+byId('audioClose').addEventListener('click', () => { byId('audio').pause(); byId('audioDialog').close(); });
+byId('sampleBtn').addEventListener('click', () => loadDoc(clone(DEMO_SCENARIO), 'demo_v5_scenario.json', null, clone(DEFAULT_SETTINGS)));
+window.addEventListener('beforeunload', event => { if (state.dirty) { event.preventDefault(); event.returnValue = ''; } });
+refresh();
+</script>
+</body></html>
