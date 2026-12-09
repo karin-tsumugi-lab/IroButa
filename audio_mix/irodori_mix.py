@@ -282,8 +282,8 @@ def _apply_distance_and_proximity_chain(
         for i in range(len(out)):
             out[i] *= dg
     if prox > 0.01:
-        out = apply_shelf_biquad(out, sr, 180.0, 2.4 * prox, high=False)
-        out = apply_shelf_biquad(out, sr, 9500.0, 2.2 * prox, high=True)
+        out = apply_shelf_biquad(out, sr, 180.0, 1.8 * prox, high=False)
+        out = apply_shelf_biquad(out, sr, 9500.0, 1.0 * prox, high=True)
         out = apply_peaking_biquad(out, sr, 7400.0, -1.8 * prox, q=3.0)
     return out
 
@@ -390,7 +390,7 @@ def apply_binaural_spatial(
     # Near-ear frontal pinna presence (3.2 kHz boost), scaled proportionally by |pan| so pan=0 crossing is exact
     has_pinna = prox > 0.01
     pinna_diff = (
-        array('f', (b - m for m, b in zip(mono, apply_peaking_biquad(mono, sr, 3200.0, 2.6 * prox, q=1.2))))
+        array('f', (b - m for m, b in zip(mono, apply_peaking_biquad(mono, sr, 3200.0, 2.2 * prox, q=1.2))))
         if has_pinna
         else None
     )
@@ -458,10 +458,16 @@ def apply_binaural_spatial(
 
         pan_mid = 0.5 * (pan0 + pan1)
         apan_mid = abs(pan_mid)
-        near_gain, far_gain = _equal_power_binaural_gains(apan_mid, max_ild_db)
+        near_g0, far_g0 = _equal_power_binaural_gains(abs(pan0), max_ild_db)
+        near_g1, far_g1 = _equal_power_binaural_gains(abs(pan1), max_ild_db)
+        inv_blk = 1.0 / max(1, b1 - b0)
+        d_near_g = (near_g1 - near_g0) * inv_blk
+        d_far_g = (far_g1 - far_g0) * inv_blk
         beta = _head_shadow_one_pole_beta(sr, min(1.0, apan_mid * shadow_scale))
 
         pan = pan0
+        near_gain = near_g0
+        far_gain = far_g0
         for i in range(b0, b1):
             apan = abs(pan)
             delay = apan * max_itd_samples
@@ -483,6 +489,8 @@ def apply_binaural_spatial(
                 out_l[i] = near_sample
                 out_r[i] = far_sample
             pan += d_pan
+            near_gain += d_near_g
+            far_gain += d_far_g
 
     _add_subtle_early_reflections(out_l, out_r, mono, sr, prox, pan_bias)
     return out_l, out_r
@@ -802,8 +810,16 @@ def _prepare_se_track_levels(
     return left, right, raw_stats, post_stats, hpf_hz, hpf_atten_db, gain_db, capped, warn_msg
 
 
-def apply_fade(left: array, right: array, sr: int, fade_in_ms: int, fade_out_ms: int) -> None:
-    n = len(left)
+def apply_fade(
+    left: array,
+    right: array,
+    sr: int,
+    fade_in_ms: int,
+    fade_out_ms: int,
+    *,
+    length: int | None = None,
+) -> None:
+    n = len(left) if length is None else min(len(left), max(0, length))
     fi = min(n, max(0, int(sr * fade_in_ms / 1000)))
     fo = min(n, max(0, int(sr * fade_out_ms / 1000)))
     if fi > 0:
@@ -819,6 +835,55 @@ def apply_fade(left: array, right: array, sr: int, fade_in_ms: int, fade_out_ms:
             g = (fo - i) * inv
             left[start + i] *= g
             right[start + i] *= g
+
+
+def fill_looped_buffer(
+    src_l: array,
+    src_r: array,
+    span_len: int,
+    sr: int,
+    xfade_ms: int = 60,
+) -> tuple[array, array]:
+    """Repeat stereo buffers up to `span_len` with smooth crossfade at every loop seam."""
+    buf_l = array('f', [0.0]) * span_len
+    buf_r = array('f', [0.0]) * span_len
+    src_len = len(src_l)
+    if src_len == 0 or span_len <= 0:
+        return buf_l, buf_r
+    if src_len >= span_len:
+        buf_l[:span_len] = src_l[:span_len]
+        buf_r[:span_len] = src_r[:span_len]
+        return buf_l, buf_r
+
+    xfade = min(max(0, int(sr * xfade_ms / 1000)), src_len // 4)
+    if xfade < 2:
+        for i in range(span_len):
+            idx_s = i % src_len
+            buf_l[i] = src_l[idx_s]
+            buf_r[i] = src_r[idx_s]
+        return buf_l, buf_r
+
+    stride = src_len - xfade
+    first_end = min(span_len, src_len)
+    buf_l[:first_end] = src_l[:first_end]
+    buf_r[:first_end] = src_r[:first_end]
+
+    pos = stride
+    inv_xf = 1.0 / xfade
+    while pos < span_len:
+        ov_end = min(span_len - pos, xfade)
+        for k in range(ov_end):
+            w = k * inv_xf
+            w_prev = 1.0 - w
+            buf_l[pos + k] = buf_l[pos + k] * w_prev + src_l[k] * w
+            buf_r[pos + k] = buf_r[pos + k] * w_prev + src_r[k] * w
+        body_start = pos + xfade
+        if body_start < span_len:
+            copy_len = min(span_len - body_start, src_len - xfade)
+            buf_l[body_start : body_start + copy_len] = src_l[xfade : xfade + copy_len]
+            buf_r[body_start : body_start + copy_len] = src_r[xfade : xfade + copy_len]
+        pos += stride
+    return buf_l, buf_r
 
 
 def slice_audio(left: array, right: array, sr: int, start_ms: int | None, end_ms: int | None) -> tuple[array, array]:
@@ -1084,6 +1149,8 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                     # Golden-angle phase offset per utterance prevents lockstep swaying when whispers overlap
                     phase = (idx * 2.399963229728653) % (2.0 * math.pi)
                     l_arr, r_arr = apply_binaural_spatial(l_arr, r_arr, sr, parsed_pos, micro_phase=phase)
+            if not dry_run and len(l_arr) > 0:
+                apply_fade(l_arr, r_arr, sr, 5, 5)
 
             end_frame = start_frame + len(l_arr)
             for prev_id, (p_st, p_en) in utt_spans.items():
@@ -1295,23 +1362,29 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                 continue
             loop = bool(ov.get('loop', True))
             src_len = len(ov_l)
-            buf_l = array('f', [0.0]) * span_len
-            buf_r = array('f', [0.0]) * span_len
             if loop:
-                for i in range(span_len):
-                    idx_s = i % src_len
-                    buf_l[i] = ov_l[idx_s]
-                    buf_r[i] = ov_r[idx_s]
+                buf_l, buf_r = fill_looped_buffer(ov_l, ov_r, span_len, sr)
+                fade_len = span_len
             else:
+                buf_l = array('f', [0.0]) * span_len
+                buf_r = array('f', [0.0]) * span_len
                 copy_len = min(span_len, src_len)
                 buf_l[:copy_len] = ov_l[:copy_len]
                 buf_r[:copy_len] = ov_r[:copy_len]
+                fade_len = copy_len
 
-            apply_fade(buf_l, buf_r, sr, int(ov.get('fade_in_ms', 800)), int(ov.get('fade_out_ms', 1000)))
+            apply_fade(
+                buf_l,
+                buf_r,
+                sr,
+                int(ov.get('fade_in_ms', 800)),
+                int(ov.get('fade_out_ms', 1000)),
+                length=fade_len,
+            )
             base_g = db_to_lin(gain_db)
             duck_g = db_to_lin(duck_db)
 
-            # Fast block-based ducking envelope (10ms steps with linear interpolation)
+            # Fast block-based ducking envelope (10ms steps with per-sample linear interpolation)
             if duck_db < -0.1:
                 step = max(1, sr // 100)  # 10ms
                 env_blocks = (span_len + step - 1) // step + 1
@@ -1321,21 +1394,32 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                     b = min(span_len, sp_b - ov_start)
                     if a < b:
                         ba = a // step
-                        bb = min(env_blocks - 1, b // step)
+                        bb = min(env_blocks - 1, (b - 1) // step)
                         for bi in range(ba, bb + 1):
                             is_speech[bi] = True
                 # Smooth attack (~80ms) and release (~250ms)
-                env = [1.0] * env_blocks
+                env = [1.0] * (env_blocks + 1)
                 cur = 1.0
                 for bi in range(env_blocks):
                     target = duck_g if is_speech[bi] else 1.0
                     alpha = 0.25 if target < cur else 0.08
                     cur = cur + (target - cur) * alpha
                     env[bi] = cur
-                for i in range(span_len):
-                    g = base_g * env[i // step]
-                    mix_l[ov_start + i] += buf_l[i] * g
-                    mix_r[ov_start + i] += buf_r[i] * g
+                env[env_blocks] = cur
+                inv_step = 1.0 / step
+                for bi in range(env_blocks):
+                    b_start = bi * step
+                    if b_start >= span_len:
+                        break
+                    b_end = min(span_len, b_start + step)
+                    g0 = base_g * env[bi]
+                    g1 = base_g * env[bi + 1]
+                    dg = (g1 - g0) * inv_step
+                    g = g0
+                    for idx_f in range(b_start, b_end):
+                        mix_l[ov_start + idx_f] += buf_l[idx_f] * g
+                        mix_r[ov_start + idx_f] += buf_r[idx_f] * g
+                        g += dg
             else:
                 for i in range(span_len):
                     mix_l[ov_start + i] += buf_l[i] * base_g

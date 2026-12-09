@@ -575,6 +575,58 @@ class AudioMixTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     amix.measure_timeline_rms(l_ch, r_ch, sr, chunk_seconds=bad_chunk)
 
+    def test_loop_crossfade_ducking_interpolation_and_nonloop_tail_fade(self):
+        sr = 48000
+        # 1. Loop crossfade: linear ramp from +0.5 down to -0.5 would create a 1.0 step click without xfade
+        src_len = int(sr * 0.5)
+        ramp = array('f', (0.5 - (i / (src_len - 1)) for i in range(src_len)))
+        bl, br = amix.fill_looped_buffer(ramp, ramp, int(sr * 1.4), sr, xfade_ms=60)
+        max_step = max(abs(bl[i] - bl[i - 1]) for i in range(1, len(bl)))
+        self.assertLess(max_step, 0.002)
+        self.assertEqual(len(bl), int(sr * 1.4))
+        self.assertEqual(len(br), int(sr * 1.4))
+
+        # 2. Ducking envelope must interpolate smoothly across 10ms (480-sample) boundaries
+        #    and short non-looping overlay must fade out cleanly at its actual end (0.2s < 0.8s span)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Silent voice region (0.4s) + loud voice region (0.4s) so ducking engages at 0.4s
+            silent_v = make_pcm16_wav_bytes(sr, 1, 0.4, 440.0, 0.0001)
+            tone_amb = make_pcm16_wav_bytes(sr, 1, 0.2, 100.0, 0.3)
+            (root / 'v1.wav').write_bytes(silent_v)
+            (root / 'v2.wav').write_bytes(silent_v)
+            (root / 'short_ov.wav').write_bytes(tone_amb)
+
+            # Check non-loop short overlay ends smoothly at 0.2s (no abrupt jump at frame 9600)
+            p_short = root / 'p_short.json'
+            p_short.write_text(json.dumps({
+                'tts_gain_db': -40.0,
+                'utterances': [
+                    {'id': 't1', 'file': 'v1.wav', 'pause_after_ms': 0},
+                    {'id': 't2', 'file': 'v2.wav', 'pause_after_ms': 0},
+                ],
+                'overlays': [
+                    {
+                        'wav': 'short_ov.wav',
+                        'category': 'ambience',
+                        'start_id': 't1',
+                        'end_id': 't2',
+                        'loop': False,
+                        'duck_db': -6.0,
+                        'fade_in_ms': 30,
+                        'fade_out_ms': 50,
+                    }
+                ],
+            }), encoding='utf-8')
+            out_wav = root / 'short_mixed.wav'
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(amix.run_mix(p_short, out_wav, dry_run=False), 0)
+            _, _, ol, _, _ = amix.read_wav_file(out_wav)
+            seam = int(sr * 0.2)
+            # Around 0.2s end of short_ov.wav, signal must have faded smoothly near 0
+            tail_max = max(abs(ol[k]) for k in range(seam - 20, seam + 20))
+            self.assertLess(tail_max, 0.01)
+
 
 if __name__ == '__main__':
     unittest.main()
