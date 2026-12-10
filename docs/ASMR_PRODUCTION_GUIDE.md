@@ -124,11 +124,12 @@ python3 audio_mix/irodori_mix.py \
 |---|---|---|
 | `center` | 正面中央（既定） | 無加工（L=R） |
 | `far_center` | 離れた正面・扉越し | `-4.5 dB` 減衰 ＋ 4.2kHz 1次ローパス |
-| `left_mid` / `right_mid` | 左斜め前 ／ 右斜め前（会話距離） | 中程度 ITD・ILD・頭部陰影LPF ＋ 前方耳介EQ（`proximity: 0.40`） |
-| `left_close` / `right_close` | **左耳元 ／ 右耳元（極近接）** | `pan: ±0.82` ＋ 強ILD・頭部陰影 ＋ 近耳前方プレゼンス（`3.2kHz`）・呼吸レベルの微小揺らぎ・近接低域（`180Hz`）・吐息Air（`9.5kHz`）・歯擦音抑制（`7.4kHz`） |
+| `left_mid` / `right_mid` | 左斜め前 ／ 右斜め前（会話距離） | 中程度 ITD・等パワー ILD・遠耳 1 次頭部陰影 LPF・極微初期反射（`proximity: 0.40`） |
+| `left_close` / `right_close` | **左耳元 ／ 右耳元（極近接）** | `pan: ±0.82` ＋ 強 ILD・遠耳 1 次頭部陰影 LPF（1.6kHz）・極微初期反射・呼吸レベルの微小揺らぎ（近接 EQ は既定オフ） |
 | `move_center_to_right` / `move_center_to_left` | 正面 → 右 ／ 左へ移動 | cos イージングによる等パワー連続定位移動 |
 | `move_right_to_left` / `move_left_to_right` | 右耳元 ↔ 左耳元へ横断 | 正面を経由して音量膨張や位相段差なく反対耳へ移動 |
 
+※ Irodori-TTS v5 の `<whisper>` / `<soft>` はモデル自身が近接低域と吐息高域を生成するため、既定のバイノーラル処理は**声色を変えない純粋な空間定位（ITD・ILD・遠耳頭部陰影 LPF・極微初期反射・微小揺らぎ）**に徹しています。通常発話へ後から擬似近接 EQ（180Hz / 3.2kHz / 9.5kHz / 7.4kHz）を重ねたい場合のみ、`{"preset": "right_close", "proximity_eq": true}` のように明示指定してください。  
 ※ バイノーラル収録済み2ch SEには原則 `"position"` を付けません（元の2ch立体音響を保持）。1chモノラルSE（ノックや衣擦れ）に `"position"` を指定できます。時計秒針やオルゴールなど揺らぎを止めたい場合はオブジェクト指定で `"micro_motion": 0.0` を併用します。
 
 ### Step 4：事前確認（`--dry-run`）＆ ステレオWAV書き出し

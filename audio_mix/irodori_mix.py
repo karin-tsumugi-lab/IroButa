@@ -74,6 +74,7 @@ SPATIAL_KEYS: frozenset[str] = frozenset({
     'distance_db',
     'far_lpf_hz',
     'micro_motion',
+    'proximity_eq',
 })
 
 
@@ -89,7 +90,7 @@ def _default_micro_motion(pan_start: float, pan_end: float, proximity: float) ->
     return 0.045 * proximity if (proximity >= 0.3 and abs(pan_start) >= 0.4) else 0.0
 
 
-def parse_spatial_spec(position: str | dict | None) -> dict[str, float] | None:
+def parse_spatial_spec(position: str | dict | None) -> dict[str, float | bool] | None:
     """Validate and normalize a spatial preset name or custom parameter dict (idempotent)."""
     if position is None:
         return None
@@ -100,6 +101,7 @@ def parse_spatial_spec(position: str | dict | None) -> dict[str, float] | None:
         return {
             **base,
             'micro_motion': _default_micro_motion(base['pan_start'], base['pan_end'], base['proximity']),
+            'proximity_eq': False,
         }
     if isinstance(position, dict):
         if not position:
@@ -128,6 +130,10 @@ def parse_spatial_spec(position: str | dict | None) -> dict[str, float] | None:
         if far_lpf_hz < 0.0:
             raise ValueError(f'position.far_lpf_hz は 0 以上で指定してください: {far_lpf_hz}')
 
+        proximity_eq = position.get('proximity_eq', False)
+        if type(proximity_eq) is not bool:
+            raise ValueError(f'position.proximity_eq には真偽値（true / false）を指定してください: {proximity_eq!r}')
+
         c_pan_start = max(-1.0, min(1.0, pan_start))
         c_pan_end = max(-1.0, min(1.0, pan_end))
         c_prox = max(0.0, min(1.0, proximity))
@@ -147,6 +153,7 @@ def parse_spatial_spec(position: str | dict | None) -> dict[str, float] | None:
             'distance_db': distance_db,
             'far_lpf_hz': far_lpf_hz,
             'micro_motion': micro_motion,
+            'proximity_eq': proximity_eq,
         }
     raise ValueError('position はプリセット名またはオブジェクトで指定してください')
 
@@ -273,6 +280,8 @@ def _apply_distance_and_proximity_chain(
     dist_db: float,
     far_lpf: float,
     prox: float,
+    *,
+    proximity_eq: bool = False,
 ) -> array:
     out = array('f', samples)
     if far_lpf > 0.0:
@@ -281,7 +290,7 @@ def _apply_distance_and_proximity_chain(
         dg = db_to_lin(dist_db)
         for i in range(len(out)):
             out[i] *= dg
-    if prox > 0.01:
+    if proximity_eq and prox > 0.01:
         out = apply_shelf_biquad(out, sr, 180.0, 1.8 * prox, high=False)
         out = apply_shelf_biquad(out, sr, 9500.0, 1.0 * prox, high=True)
         out = apply_peaking_biquad(out, sr, 7400.0, -1.8 * prox, q=3.0)
@@ -339,12 +348,13 @@ def apply_binaural_spatial(
     if n == 0:
         return left, right
 
-    dist_db = cfg['distance_db']
-    far_lpf = cfg['far_lpf_hz']
-    prox = cfg['proximity']
-    pan_start = cfg['pan_start']
-    pan_end = cfg['pan_end']
-    micro_motion_cfg = cfg['micro_motion']
+    dist_db = float(cfg['distance_db'])
+    far_lpf = float(cfg['far_lpf_hz'])
+    prox = float(cfg['proximity'])
+    pan_start = float(cfg['pan_start'])
+    pan_end = float(cfg['pan_end'])
+    micro_motion_cfg = float(cfg['micro_motion'])
+    prox_eq = bool(cfg.get('proximity_eq', False))
 
     # Protect pre-recorded 2ch binaural/stereo assets from destructive mono collapse
     if _is_true_stereo(left, right):
@@ -353,8 +363,8 @@ def apply_binaural_spatial(
             '元のバイノーラル位相を保護するためモノラル統合をスキップし、距離減衰・EQ・音量バランスのみ適用します。',
             file=sys.stderr,
         )
-        out_l = _apply_distance_and_proximity_chain(left, sr, dist_db, far_lpf, prox)
-        out_r = _apply_distance_and_proximity_chain(right, sr, dist_db, far_lpf, prox)
+        out_l = _apply_distance_and_proximity_chain(left, sr, dist_db, far_lpf, prox, proximity_eq=prox_eq)
+        out_r = _apply_distance_and_proximity_chain(right, sr, dist_db, far_lpf, prox, proximity_eq=prox_eq)
         if abs(pan_start) >= 0.01 or abs(pan_end) >= 0.01:
             inv_n = 1.0 / max(1, n - 1)
             moving_st = abs(pan_end - pan_start) > 1e-4
@@ -382,13 +392,13 @@ def apply_binaural_spatial(
 
     # Mix dual-mono source to single buffer for point-source HRTF rendering
     mono = array('f', (0.5 * (left[i] + right[i]) for i in range(n)))
-    mono = _apply_distance_and_proximity_chain(mono, sr, dist_db, far_lpf, prox)
+    mono = _apply_distance_and_proximity_chain(mono, sr, dist_db, far_lpf, prox, proximity_eq=prox_eq)
 
     if abs(pan_start) < 0.01 and abs(pan_end) < 0.01 and micro_motion_cfg < 1e-5:
         return mono, array('f', mono)
 
-    # Near-ear frontal pinna presence (3.2 kHz boost), scaled proportionally by |pan| so pan=0 crossing is exact
-    has_pinna = prox > 0.01
+    # Optional near-ear frontal pinna presence (3.2 kHz boost), enabled only when proximity_eq=True
+    has_pinna = prox_eq and prox > 0.01
     pinna_diff = (
         array('f', (b - m for m, b in zip(mono, apply_peaking_biquad(mono, sr, 3200.0, 2.2 * prox, q=1.2))))
         if has_pinna

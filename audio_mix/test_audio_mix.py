@@ -236,6 +236,8 @@ class AudioMixTests(unittest.TestCase):
             amix.parse_spatial_spec({'pan_start': 0.5, 'typo_key': 1.0})
         with self.assertRaises(ValueError):
             amix.parse_spatial_spec({'pan_start': True})
+        with self.assertRaises(ValueError):
+            amix.parse_spatial_spec({'preset': 'right_close', 'proximity_eq': 1})
 
         # Single pan_start without pan_end or preset should stay static at pan_start
         cfg = amix.parse_spatial_spec({'pan_start': 0.75})
@@ -299,13 +301,20 @@ class AudioMixTests(unittest.TestCase):
 
     def test_close_preset_applies_front_pinna_presence_and_micro_motion(self):
         sr = 48000
-        # 1. Near-ear 3.2 kHz frontal pinna presence boost on right_close vs 1.0 kHz
+        # 1a. Default right_close (proximity_eq=False) preserves flat near-ear tonal balance (no coloration EQ)
         raw_1k = make_pcm16_wav_bytes(sr, 1, 0.2, 1000.0, 0.4)
         raw_3k2 = make_pcm16_wav_bytes(sr, 1, 0.2, 3200.0, 0.4)
         _, _, l1, r1, _ = amix.read_wav_bytes(raw_1k, '1k.wav')
         _, _, l3, r3, _ = amix.read_wav_bytes(raw_3k2, '3k2.wav')
-        _, out_r1 = amix.apply_binaural_spatial(l1, r1, sr, 'right_close')
-        _, out_r3 = amix.apply_binaural_spatial(l3, r3, sr, 'right_close')
+        _, flat_r1 = amix.apply_binaural_spatial(l1, r1, sr, 'right_close')
+        _, flat_r3 = amix.apply_binaural_spatial(l3, r3, sr, 'right_close')
+        flat_rms_1k = math.sqrt(sum(v * v for v in flat_r1[400:]) / (len(flat_r1) - 400))
+        flat_rms_3k2 = math.sqrt(sum(v * v for v in flat_r3[400:]) / (len(flat_r3) - 400))
+        self.assertLess(abs(amix.lin_to_db(flat_rms_3k2) - amix.lin_to_db(flat_rms_1k)), 0.8)
+
+        # 1b. Opt-in proximity_eq=True applies near-ear 3.2 kHz frontal pinna presence boost
+        _, out_r1 = amix.apply_binaural_spatial(l1, r1, sr, {'preset': 'right_close', 'proximity_eq': True})
+        _, out_r3 = amix.apply_binaural_spatial(l3, r3, sr, {'preset': 'right_close', 'proximity_eq': True})
         rms_1k = math.sqrt(sum(v * v for v in out_r1[400:]) / (len(out_r1) - 400))
         rms_3k2 = math.sqrt(sum(v * v for v in out_r3[400:]) / (len(out_r3) - 400))
         self.assertGreater(amix.lin_to_db(rms_3k2) - amix.lin_to_db(rms_1k), 1.5)
