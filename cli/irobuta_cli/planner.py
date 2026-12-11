@@ -710,13 +710,42 @@ def build_plan(
 
     stop()
 
-    # 8. Build requests & chained fingerprints across ALL units so partial selection keeps identical fingerprints
+    # 8. Validate `--ids` selection filter & continuation closure before resolving voice files
+    chosen_ids: set[str] | None = None
+    if selected is not None:
+        chosen_ids = set()
+        if not isinstance(selected, str) or not selected.strip():
+            error("ids", "空の対象指定です", code="E_SELECTION")
+        else:
+            for selector in (s.strip() for s in selected.split(",")):
+                matches = [u["id"] for u in units if u["segment_id"] == selector or u["id"] == selector]
+                if not matches:
+                    error("ids", f"存在しない発話・片、または区切りIDです: {selector}", code="E_SELECTION")
+                chosen_ids.update(matches)
+        stop()
+        for u in units:
+            if u["id"] not in chosen_ids:
+                continue
+            c_from = u.get("continuation_from")
+            if c_from is not None and c_from not in chosen_ids:
+                error(
+                    "ids",
+                    f"発話 '{u['id']}' は先行発話 '{c_from}' からの継続生成に依存しています。"
+                    f"--ids に '{c_from}' を含めるか、設定の continuationMode を 'off' にしてください",
+                    u["segment_id"],
+                    "E_CONTINUATION_DEPENDENCY",
+                )
+        stop()
+
+    # 9. Build requests & chained fingerprints for selected units (all units when `selected is None`)
     overrides = voices or {}
     all_used_voices: dict[str, str] = {}
-    all_requests: list[dict[str, Any]] = []
+    requests: list[dict[str, Any]] = []
     fp_by_id: dict[str, str] = {}
 
     for idx, unit in enumerate(units):
+        if chosen_ids is not None and unit["id"] not in chosen_ids:
+            continue
         row = unit["row"]
         sid = unit["segment_id"]
         spk_id = unit["speaker_id"]
@@ -870,7 +899,7 @@ def build_plan(
         )
         fp_by_id[unit["id"]] = fp
 
-        all_requests.append(
+        requests.append(
             dict(
                 id=unit["id"],
                 unit_id=unit["id"],
@@ -887,34 +916,6 @@ def build_plan(
         )
 
     stop()
-
-    # 9. Apply `--ids` selection filter & validate continuation closure
-    if selected is not None:
-        chosen: set[str] = set()
-        if not isinstance(selected, str) or not selected.strip():
-            error("ids", "空の対象指定です", code="E_SELECTION")
-        else:
-            for selector in (s.strip() for s in selected.split(",")):
-                matches = [r["id"] for r in all_requests if r["segment_id"] == selector or r["id"] == selector]
-                if not matches:
-                    error("ids", f"存在しない発話・片、または区切りIDです: {selector}", code="E_SELECTION")
-                chosen.update(matches)
-        stop()
-        requests = [r for r in all_requests if r["id"] in chosen]
-        selected_id_set = {r["id"] for r in requests}
-        for r in requests:
-            c_from = r.get("continuation_from")
-            if c_from is not None and c_from not in selected_id_set:
-                error(
-                    "ids",
-                    f"発話 '{r['id']}' は先行発話 '{c_from}' からの継続生成に依存しています。"
-                    f"--ids に '{c_from}' を含めるか、設定の continuationMode を 'off' にしてください",
-                    r["segment_id"],
-                    "E_CONTINUATION_DEPENDENCY",
-                )
-        stop()
-    else:
-        requests = all_requests
 
     used_voices: dict[str, str] = {}
     for r in requests:
@@ -937,9 +938,9 @@ def build_plan(
         selected_unit_count=len(requests),
         selected_unit_ids=[r["id"] for r in requests],
         complete_segment_ids=complete_parents,
-        leading_pause_ms=leading if requests[0]["id"] == all_requests[0]["id"] else 0,
+        leading_pause_ms=leading if requests[0]["id"] == units[0]["id"] else 0,
         trailing_pause_ms=gap_after[speech_rows[-1]["id"]]
-        if requests[-1]["id"] == all_requests[-1]["id"]
+        if requests[-1]["id"] == units[-1]["id"]
         else 0,
     )
     effective_settings = {k: cfg[k] for k in DEFAULTS}

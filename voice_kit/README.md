@@ -6,15 +6,20 @@
 
 ---
 
-## 全体の流れ（3ステップ）
+## 全体の流れ（4ステップ）
 
 ```text
 Step 1: AIと対話して「声質 (voice_caption)」「標準話し方 (style_caption)」「試聴セリフ」を決める（または定番カタログ12選から選ぶ）
   ↓
 Step 2: 1コマンドでシード違いのサンプル音声を5パターン生成する（candidate_01_seed101.wav ...）
   ↓
-Step 3: 聴き比べて選んだWAVを works/my_book/voices/<id>.wav に採用し、v5 settings.json を書き出す
+Step 3: 声質チェッカー（irobuta_voice_check.py）で帯域・歯擦音・非推奨タグを診断し、上位候補を聴き比べる
+  ↓
+Step 4: 選んだWAVを works/my_book/voices/<id>.wav に採用し、v5 settings.json を書き出す
 ```
+
+> **向いている声質・タグ使い分けの詳しい解説**  
+> クローンに向く声質／向かない声質の傾向、`<whisper>`・`<forceful>`・`<emphasis>` などの注意点と安全な代替タグについては **[声質適性・タグ使い分けガイド（`VOICE_GUIDE.md`）](VOICE_GUIDE.md)** を参照してください。
 
 ---
 
@@ -55,7 +60,26 @@ python3 voice_kit/irobuta_voice_kit.py \
 
 ---
 
-## Step 3：気に入った声を本番用（`works/my_book/`）に採用する
+## Step 3：声質チェッカーで候補を診断・比較する（推奨・GPU不要）
+
+生成した候補フォルダ（または手持ちの参照 WAV）を `irobuta_voice_check.py` にかけると、**実効帯域（14kHz / 8–10kHz / 4kHz）・歯擦音・スペクトル重心・息ノイズ・F0** を解析し、クローン適性グレード（`A / B / C`）と **その声に対するおすすめタグ／非推奨タグ・代替タグ** を表示します（Python 3.10+ 標準ライブラリのみ）。
+
+```bash
+# 生成した候補フォルダを一括診断・推奨順ランキング表示
+python3 voice_kit/irobuta_voice_check.py outputs/voice_try01
+
+# 手持ちの参照 WAV を 1 本だけ診断
+python3 voice_kit/irobuta_voice_check.py works/my_book/voices/narrator.wav
+
+# 自動化・エージェント連携向けに JSON 出力
+python3 voice_kit/irobuta_voice_check.py outputs/voice_try01 --json
+```
+
+判定基準やタグの使い分けの背景は **[声質適性・タグ使い分けガイド（`VOICE_GUIDE.md`）](VOICE_GUIDE.md)** を参照してください。
+
+---
+
+## Step 4：気に入った声を本番用（`works/my_book/`）に採用する
 
 ### 一人朗読（`reading: "shared"`）の場合
 ```bash

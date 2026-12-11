@@ -35,11 +35,11 @@ Colab を利用する場合は、原稿や参照音声をアップロードし�
 朗読に使う声は、次の 3 通りのいずれかで用意します。ここでは作品フォルダーを `works/my_book/` とする例で統一します。
 
 - **方法 A：手持ちの参照音声 WAV を使う（クローン）**  
-  利用許諾のある WAV ファイル（10〜20秒程度の明瞭な音声推奨）を `works/my_book/voices/narrator.wav`（複数人朗読なら話者ごと）に配置し、**「1. AI で原稿をシナリオ JSON にする」** へ進みます。
+  利用許諾のある WAV ファイル（10〜25秒程度の明瞭な音声推奨）を `works/my_book/voices/narrator.wav`（複数人朗読なら話者ごと）に配置し、`python3 voice_kit/irobuta_voice_check.py works/my_book/voices/narrator.wav` で声質特性と要注意タグを確認してから **「1. AI で原稿をシナリオ JSON にする」** へ進みます（基準の解説：[声質適性・タグ使い分けガイド](voice_kit/VOICE_GUIDE.md)）。
 - **方法 B：参照音声作成キット（`voice_kit/`）で新しく声を作る**  
   参照音声がない場合や登場人物に合う声を作りたい場合は、**[参照音声作成キット](voice_kit/README.md)** を使います。
   1. [声づくり対話プロンプト](voice_kit/VOICE_PROMPT.md) で AI と対話して声質説明（`voice_caption`）と試聴セリフを決めます（または 12 種の定番プリセットから選びます）。
-  2. `voice_kit/irobuta_voice_kit.py` でシード違いのサンプル音声を生成して聴き比べます。
+  2. `voice_kit/irobuta_voice_kit.py` でシード違いのサンプル音声を生成し、`voice_kit/irobuta_voice_check.py outputs/voice_try01` で音響特性・非推奨タグを確認しながら聴き比べます。
   3. 気に入ったシードを `--adopt` で選び、`--save-to` と `--write-settings` で参照 WAV と本番設定を書き出します。
 - **方法 C：参照音声 WAV を使わず、声の説明文（VoiceDesign）で直接生成する**  
   手順 3 の `settings.json` で `"voiceMode": "design"` とし、`baseVoiceCaption`（または話者ごとの `voice_caption`）に声質の説明を記入します。
@@ -160,7 +160,7 @@ AI が出力した JSON を **`works/my_book/scenario.json`** として保存し
 ## ディレクトリ構成・テスト
 
 - `prompts/` — シナリオ仕様書・チャット AI 依頼プロンプト・アドオン
-- `voice_kit/` — クローン用参照 WAV 試作・採用キット（`irobuta_voice_kit.py`）
+- `voice_kit/` — クローン用参照 WAV 試作・採用キット（`irobuta_voice_kit.py`）、声質・タグ適性チェッカー（`irobuta_voice_check.py`）、声質適性ガイド（`VOICE_GUIDE.md`）
 - `cli/` — Colab GPU 生成 CLI・章結合・プランナ・v5 ルビ自動判定（`irobuta_generate.py`, `irodori_concat.py`）
 - `audio_mix/` — 標準ライブラリ製 48kHz バイノーラル・SE/環境音ミキサー（`irodori_mix.py`）
 - `fast/` — 単一話者・省トークン台本向けローカル即時読み上げパイプライン（`speak_pipeline.py`）
@@ -180,7 +180,7 @@ python3 -m unittest test_inspector_v5.py -v
 
 ## 関連資料
 
-- [参照音声作成キット（声づくりガイド）](voice_kit/README.md)
+- [参照音声作成キット（声づくりガイド）](voice_kit/README.md) / [声質適性・タグ使い分けガイド](voice_kit/VOICE_GUIDE.md)
 - [CLI 朗読生成ガイド](cli/README.md)
 - [エディタ（Scenario Inspector v5）利用案内](docs/EDITOR_GUIDE.md)
 - [効果音・環境音・バイノーラルミキシングガイド](audio_mix/README.md) / [ASMR 制作ガイド](docs/ASMR_PRODUCTION_GUIDE.md)

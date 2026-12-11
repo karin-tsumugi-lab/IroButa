@@ -344,6 +344,18 @@ class PlannerAndWorkerTests(unittest.TestCase):
             [],
         )
 
+    def test_partial_selection_skips_unselected_clone_voice_lookup(self):
+        scenario = sample_v5_scenario()
+        # `alice` uses a clone voice file that does NOT exist on a remote worker when only `narrator` (design) is selected
+        settings = {
+            "reading": "cast",
+            "voices": {"alice_v": "voices/missing_unselected.wav"},
+            "speakerVoices": {"alice": "alice_v", "narrator": "design"},
+        }
+        plan = build_plan(scenario, settings, base=self.root, voices={}, selected="t0001")
+        self.assertEqual([r["id"] for r in plan["requests"]], ["t0001"])
+        self.assertEqual(plan["voices"], {})
+
 
 if __name__ == "__main__":
     unittest.main()
