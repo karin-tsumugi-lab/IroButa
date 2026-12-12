@@ -14,7 +14,10 @@ import json
 import math
 import os
 from pathlib import Path
+import re
+import shutil
 import struct
+import subprocess
 import sys
 import wave
 import zipfile
@@ -76,6 +79,78 @@ SPATIAL_KEYS: frozenset[str] = frozenset({
     'micro_motion',
     'proximity_eq',
 })
+
+# Lightweight short reverb presets for matching dry TTS voices to reverberant spaces (e.g. bathroom ASMR)
+REVERB_PRESETS: dict[str, dict[str, float]] = {
+    'none': {'wet': 0.0, 'rt60_s': 0.0, 'damping_hz': 4500.0, 'pre_delay_ms': 0.0},
+    'room': {'wet': 0.10, 'rt60_s': 0.28, 'damping_hz': 4200.0, 'pre_delay_ms': 8.0},
+    'bath': {'wet': 0.18, 'rt60_s': 0.55, 'damping_hz': 6200.0, 'pre_delay_ms': 10.0},
+    'hall': {'wet': 0.24, 'rt60_s': 0.95, 'damping_hz': 3800.0, 'pre_delay_ms': 16.0},
+}
+
+REVERB_KEYS: frozenset[str] = frozenset({'preset', 'wet', 'rt60_s', 'damping_hz', 'pre_delay_ms'})
+_SPATIAL_NOTE_RE = re.compile(r'\[空間\]\s*([A-Za-z0-9_]+)')
+
+
+def extract_spatial_from_notes(notes: list[str] | None) -> str | None:
+    """Extract the first valid SPATIAL_PRESETS name from '[空間] <preset>' notes."""
+    if not notes:
+        return None
+    for note in notes:
+        if not isinstance(note, str):
+            continue
+        m = _SPATIAL_NOTE_RE.search(note)
+        if m and m.group(1) in SPATIAL_PRESETS:
+            return m.group(1)
+    return None
+
+
+def parse_reverb_spec(spec: str | dict | None) -> dict[str, float] | None:
+    """Validate and normalize a reverb preset name or custom parameter dict (idempotent)."""
+    if spec is None:
+        return None
+    if isinstance(spec, str):
+        if spec not in REVERB_PRESETS:
+            raise ValueError(f'未対応のリバーブプリセットです: {spec}（選択可能: {", ".join(REVERB_PRESETS)}）')
+        return dict(REVERB_PRESETS[spec])
+    if isinstance(spec, dict):
+        if not spec:
+            raise ValueError('reverb オブジェクトが空です')
+        unknown = sorted(set(spec.keys()) - REVERB_KEYS)
+        if unknown:
+            raise ValueError(
+                f'reverb に未対応のキーがあります: {", ".join(unknown)}'
+                f'（使用可能: {", ".join(sorted(REVERB_KEYS))}）'
+            )
+        preset_name = spec.get('preset', 'room')
+        if not isinstance(preset_name, str) or preset_name not in REVERB_PRESETS:
+            raise ValueError(
+                f'未対応のリバーブプリセットです: {preset_name}（選択可能: {", ".join(REVERB_PRESETS)}）'
+            )
+        base = REVERB_PRESETS[preset_name]
+        wet = _coerce_finite_float(spec.get('wet', base['wet']), 'reverb.wet')
+        rt60_s = _coerce_finite_float(spec.get('rt60_s', base['rt60_s']), 'reverb.rt60_s')
+        damping_hz = _coerce_finite_float(spec.get('damping_hz', base['damping_hz']), 'reverb.damping_hz')
+        pre_delay_ms = _coerce_finite_float(spec.get('pre_delay_ms', base['pre_delay_ms']), 'reverb.pre_delay_ms')
+        if not (0.0 <= wet <= 0.6):
+            raise ValueError(f'reverb.wet は 0.0〜0.6 の範囲で指定してください: {wet}')
+        if not (0.0 <= rt60_s <= 2.5):
+            raise ValueError(f'reverb.rt60_s は 0.0〜2.5 の範囲で指定してください: {rt60_s}')
+        if not (500.0 <= damping_hz <= 16000.0):
+            raise ValueError(f'reverb.damping_hz は 500〜16000 の範囲で指定してください: {damping_hz}')
+        if not (0.0 <= pre_delay_ms <= 60.0):
+            raise ValueError(f'reverb.pre_delay_ms は 0〜60 の範囲で指定してください: {pre_delay_ms}')
+        return {
+            'wet': wet,
+            'rt60_s': rt60_s,
+            'damping_hz': damping_hz,
+            'pre_delay_ms': pre_delay_ms,
+        }
+    raise ValueError(f'reverb にはプリセット名またはオブジェクトを指定してください: {spec!r}')
+
+
+def _is_noop_reverb(cfg: dict[str, float] | None) -> bool:
+    return cfg is None or cfg['wet'] <= 1e-5 or cfg['rt60_s'] <= 1e-4
 
 
 def _coerce_finite_float(val: object, field_name: str) -> float:
@@ -506,6 +581,102 @@ def apply_binaural_spatial(
     return out_l, out_r
 
 
+def _render_reverb_channel(
+    src: array,
+    sr: int,
+    rt60_s: float,
+    damping_hz: float,
+    pre_delay_samples: int,
+    comb_delays: tuple[int, ...],
+    allpass_delay: int,
+    out_len: int,
+) -> array:
+    """Lightweight damped parallel-comb + 1-stage allpass reverberator (wet signal only)."""
+    n_src = len(src)
+    wet_acc = [0.0] * out_len
+    # 1-pole low-pass damping coefficient inside each comb feedback loop
+    damp = math.exp(-2.0 * math.pi * min(damping_hz, 0.45 * sr) / sr)
+    one_minus_damp = 1.0 - damp
+    inv_combs = 1.0 / len(comb_delays)
+
+    for d_len in comb_delays:
+        d = max(8, d_len)
+        fb = min(0.94, 10.0 ** (-3.0 * d / (rt60_s * sr)))
+        buf = [0.0] * d
+        filt = 0.0
+        idx = 0
+        for i in range(out_len):
+            si = i - pre_delay_samples
+            x = src[si] if 0 <= si < n_src else 0.0
+            y = buf[idx]
+            filt = y * one_minus_damp + filt * damp
+            buf[idx] = x + filt * fb
+            wet_acc[i] += y * inv_combs
+            idx += 1
+            if idx == d:
+                idx = 0
+
+    # 1-stage Schroeder allpass diffuser to smooth metallic comb resonances
+    ap_d = max(8, allpass_delay)
+    ap_buf = [0.0] * ap_d
+    ap_g = 0.5
+    ap_idx = 0
+    out = array('f', [0.0]) * out_len
+    for i in range(out_len):
+        x = wet_acc[i]
+        delayed = ap_buf[ap_idx]
+        ap_buf[ap_idx] = x + delayed * ap_g
+        out[i] = delayed - x * ap_g
+        ap_idx += 1
+        if ap_idx == ap_d:
+            ap_idx = 0
+    return out
+
+
+def apply_short_reverb(
+    left: array,
+    right: array,
+    sr: int,
+    spec: str | dict | None,
+    *,
+    extra_tail_samples: int = 0,
+) -> tuple[array, array]:
+    """Blend lightweight stereo short reverb into (left, right), optionally extending by extra_tail_samples."""
+    cfg = parse_reverb_spec(spec)
+    if _is_noop_reverb(cfg) or len(left) == 0:
+        return left, right
+    assert cfg is not None
+    wet_g = float(cfg['wet'])
+    rt60_s = float(cfg['rt60_s'])
+    damping_hz = float(cfg['damping_hz'])
+    pre_delay = max(0, int(round(sr * float(cfg['pre_delay_ms']) / 1000.0)))
+    n = len(left)
+    out_len = n + max(0, extra_tail_samples)
+
+    # Mutually prime comb delays scaled to sr (~23ms..38ms), with slight L/R stereo spread (+23 samples)
+    scale = sr / 48000.0
+    combs_l = tuple(max(16, int(round(d * scale))) for d in (1117, 1327, 1559, 1789))
+    combs_r = tuple(max(16, int(round((d + 23) * scale))) for d in (1117, 1327, 1559, 1789))
+    ap_l = max(16, int(round(241 * scale)))
+    ap_r = max(16, int(round(263 * scale)))
+
+    # Feed slightly cross-blended stereo input into L/R reverb tanks for natural room cohesion
+    in_l = array('f', (0.75 * left[i] + 0.25 * right[i] for i in range(n)))
+    in_r = array('f', (0.75 * right[i] + 0.25 * left[i] for i in range(n)))
+    wet_l = _render_reverb_channel(in_l, sr, rt60_s, damping_hz, pre_delay, combs_l, ap_l, out_len)
+    wet_r = _render_reverb_channel(in_r, sr, rt60_s, damping_hz, pre_delay, combs_r, ap_r, out_len)
+
+    out_l = array('f', [0.0]) * out_len
+    out_r = array('f', [0.0]) * out_len
+    for i in range(n):
+        out_l[i] = left[i] + wet_l[i] * wet_g
+        out_r[i] = right[i] + wet_r[i] * wet_g
+    for i in range(n, out_len):
+        out_l[i] = wet_l[i] * wet_g
+        out_r[i] = wet_r[i] * wet_g
+    return out_l, out_r
+
+
 def db_to_lin(db: float) -> float:
     return 10.0 ** (db / 20.0)
 
@@ -514,29 +685,14 @@ def lin_to_db(val: float) -> float:
     return 20.0 * math.log10(val) if val > 1e-9 else -99.9
 
 
-def read_wav_bytes(data: bytes, label: str = '<memory>') -> tuple[int, int, array, array, str]:
-    """Decode PCM (16/24/32-bit) or IEEE 32-bit float WAV into stereo float32 arrays (L, R)."""
-    if len(data) < 44 or data[:4] != b'RIFF' or data[8:12] != b'WAVE':
-        raise ValueError(f'WAV形式ではありません: {label}')
-    pos = 12
-    fmt_tag = ch = sr = bits = None
-    pcm = None
-    while pos + 8 <= len(data):
-        cid = data[pos : pos + 4]
-        sz = struct.unpack_from('<I', data, pos + 4)[0]
-        body = data[pos + 8 : pos + 8 + sz]
-        if cid == b'fmt ' and len(body) >= 16:
-            fmt_tag, ch, sr, _, _, bits = struct.unpack_from('<HHIIHH', body, 0)
-            if fmt_tag == 0xFFFE and len(body) >= 40:
-                # WAVE_FORMAT_EXTENSIBLE: check SubFormat first 2 bytes
-                sub_tag = struct.unpack_from('<H', body, 24)[0]
-                fmt_tag = sub_tag
-        elif cid == b'data':
-            pcm = body
-        pos += 8 + sz + (sz % 2)
-    if pcm is None or fmt_tag is None or ch not in (1, 2) or not sr:
-        raise ValueError(f'未対応のWAVフォーマットです（1ch/2chのPCMまたは32bit floatに対応）: {label}')
-
+def _decode_pcm_slice(
+    pcm: bytes,
+    fmt_tag: int,
+    ch: int,
+    sr: int,
+    bits: int,
+    label: str,
+) -> tuple[int, int, array, array, str]:
     bps = bits // 8
     total_samples = len(pcm) // bps
     frames = total_samples // ch
@@ -585,8 +741,130 @@ def read_wav_bytes(data: bytes, label: str = '<memory>') -> tuple[int, int, arra
     return sr, ch, left, right, fmt_desc
 
 
-def read_wav_file(path: Path) -> tuple[int, int, array, array, str]:
-    return read_wav_bytes(path.read_bytes(), str(path))
+def _parse_wav_header_from_stream(fh, label: str) -> tuple[int, int, int, int, int, int]:
+    """Read RIFF/WAVE headers without loading the full data payload.
+
+    Returns (fmt_tag, ch, sr, bits, data_offset, data_size).
+    """
+    head = fh.read(12)
+    if len(head) < 12 or head[:4] != b'RIFF' or head[8:12] != b'WAVE':
+        raise ValueError(f'WAV形式ではありません: {label}')
+    fmt_tag = ch = sr = bits = None
+    data_offset = data_size = None
+    pos = 12
+    while True:
+        hdr = fh.read(8)
+        if len(hdr) < 8:
+            break
+        cid = hdr[:4]
+        sz = struct.unpack_from('<I', hdr, 4)[0]
+        body_pos = pos + 8
+        if cid == b'fmt ':
+            body = fh.read(sz)
+            if len(body) >= 16:
+                fmt_tag, ch, sr, _, _, bits = struct.unpack_from('<HHIIHH', body, 0)
+                if fmt_tag == 0xFFFE and len(body) >= 40:
+                    fmt_tag = struct.unpack_from('<H', body, 24)[0]
+            if sz % 2:
+                fh.seek(1, os.SEEK_CUR)
+        elif cid == b'data':
+            data_offset = body_pos
+            data_size = sz
+            break
+        else:
+            fh.seek(sz + (sz % 2), os.SEEK_CUR)
+        pos = body_pos + sz + (sz % 2)
+    if data_offset is None or data_size is None or fmt_tag is None or ch not in (1, 2) or not sr or not bits:
+        raise ValueError(f'未対応のWAVフォーマットです（1ch/2chのPCMまたは32bit floatに対応）: {label}')
+    return fmt_tag, ch, sr, bits, data_offset, data_size
+
+
+def read_wav_bytes(
+    data: bytes,
+    label: str = '<memory>',
+    *,
+    start_sec: float | None = None,
+    end_sec: float | None = None,
+) -> tuple[int, int, array, array, str]:
+    """Decode PCM (16/24/32-bit) or IEEE 32-bit float WAV into stereo float32 arrays (L, R)."""
+    if len(data) < 44 or data[:4] != b'RIFF' or data[8:12] != b'WAVE':
+        raise ValueError(f'WAV形式ではありません: {label}')
+    pos = 12
+    fmt_tag = ch = sr = bits = None
+    pcm = None
+    while pos + 8 <= len(data):
+        cid = data[pos : pos + 4]
+        sz = struct.unpack_from('<I', data, pos + 4)[0]
+        body = data[pos + 8 : pos + 8 + sz]
+        if cid == b'fmt ' and len(body) >= 16:
+            fmt_tag, ch, sr, _, _, bits = struct.unpack_from('<HHIIHH', body, 0)
+            if fmt_tag == 0xFFFE and len(body) >= 40:
+                sub_tag = struct.unpack_from('<H', body, 24)[0]
+                fmt_tag = sub_tag
+        elif cid == b'data':
+            pcm = body
+        pos += 8 + sz + (sz % 2)
+    if pcm is None or fmt_tag is None or ch not in (1, 2) or not sr or not bits:
+        raise ValueError(f'未対応のWAVフォーマットです（1ch/2chのPCMまたは32bit floatに対応）: {label}')
+
+    frame_bytes = (bits // 8) * ch
+    total_frames = len(pcm) // frame_bytes
+    f_start = max(0, min(total_frames, int(math.floor(start_sec * sr)))) if start_sec is not None else 0
+    f_end = max(f_start, min(total_frames, int(math.ceil(end_sec * sr)))) if end_sec is not None else total_frames
+    pcm_slice = pcm[f_start * frame_bytes : f_end * frame_bytes]
+    return _decode_pcm_slice(pcm_slice, fmt_tag, ch, sr, bits, label)
+
+
+def read_wav_file(
+    path: Path,
+    *,
+    start_sec: float | None = None,
+    end_sec: float | None = None,
+) -> tuple[int, int, array, array, str]:
+    """Read only the needed frame window of a WAV file from disk and decode to stereo float32."""
+    if start_sec is None and end_sec is None:
+        return read_wav_bytes(path.read_bytes(), str(path))
+    with path.open('rb') as fh:
+        fmt_tag, ch, sr, bits, data_offset, data_size = _parse_wav_header_from_stream(fh, str(path))
+        frame_bytes = (bits // 8) * ch
+        total_frames = data_size // frame_bytes
+        f_start = max(0, min(total_frames, int(math.floor(start_sec * sr)))) if start_sec is not None else 0
+        f_end = max(f_start, min(total_frames, int(math.ceil(end_sec * sr)))) if end_sec is not None else total_frames
+        fh.seek(data_offset + f_start * frame_bytes)
+        pcm_slice = fh.read((f_end - f_start) * frame_bytes)
+    return _decode_pcm_slice(pcm_slice, fmt_tag, ch, sr, bits, str(path))
+
+
+def _load_resampled_via_ffmpeg(
+    path: Path,
+    target_sr: int,
+    *,
+    start_sec: float | None = None,
+    end_sec: float | None = None,
+) -> tuple[array, array] | None:
+    """Use external ffmpeg for fast polyphase resampling when available; return None on fallback."""
+    ffmpeg_bin = shutil.which('ffmpeg')
+    if not ffmpeg_bin:
+        return None
+    cmd = [ffmpeg_bin, '-v', 'error', '-nostdin']
+    if start_sec is not None and start_sec > 0.0:
+        cmd.extend(['-ss', f'{start_sec:.6f}'])
+    cmd.extend(['-i', str(path)])
+    if end_sec is not None:
+        dur = max(0.0, end_sec - (start_sec or 0.0))
+        cmd.extend(['-t', f'{dur:.6f}'])
+    cmd.extend(['-ar', str(target_sr), '-ac', '2', '-f', 'f32le', 'pipe:1'])
+    try:
+        proc = subprocess.run(cmd, capture_output=True, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    raw = proc.stdout
+    n_floats = (len(raw) // 8) * 2
+    interleaved = array('f')
+    interleaved.frombytes(raw[: n_floats * 4])
+    if sys.byteorder != 'little':
+        interleaved.byteswap()
+    return interleaved[0::2], interleaved[1::2]
 
 
 def resample_channel(samples: array, src_sr: int, dst_sr: int) -> array:
@@ -976,6 +1254,7 @@ def init_plan(plan_path: Path, run_dir: Path, scenario_path: Path | None = None,
         zip_files = [name for name in zf.namelist() if name.startswith('audio/') and name.endswith('.wav')]
 
     utterances = []
+    auto_spatial_count = 0
     for req in cli_plan.get('requests', []):
         uid = req['id']
         sid = req.get('segment_id', uid)
@@ -990,6 +1269,11 @@ def init_plan(plan_path: Path, run_dir: Path, scenario_path: Path | None = None,
             'file': matched,
             'pause_after_ms': int(req.get('pause_after_ms', 280)),
         }
+        if sid in notes_map:
+            auto_pos = extract_spatial_from_notes(notes_map[sid])
+            if auto_pos is not None:
+                entry['position'] = auto_pos
+                auto_spatial_count += 1
         if is_final_part and sid in notes_map:
             entry['notes'] = notes_map[sid]
             entry['insert_after'] = []
@@ -1011,7 +1295,8 @@ def init_plan(plan_path: Path, run_dir: Path, scenario_path: Path | None = None,
     }
     plan_path.parent.mkdir(parents=True, exist_ok=True)
     plan_path.write_text(json.dumps(mix_doc, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(f'MIX_PLAN_READY {plan_path} ({len(utterances)} utterances)')
+    pos_msg = f', {auto_spatial_count} spatial positions auto-applied' if auto_spatial_count else ''
+    print(f'MIX_PLAN_READY {plan_path} ({len(utterances)} utterances{pos_msg})')
     return 0
 
 
@@ -1055,7 +1340,7 @@ def inspect_wavs(paths: list[Path], target_tts_rms_db: float, chunk_seconds: flo
     return 0
 
 
-def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) -> int:
+def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False, use_ffmpeg: bool = True) -> int:
     if not dry_run:
         if out_path is None:
             raise ValueError('書き出し先 --out <出力.wav> を指定してください')
@@ -1076,6 +1361,8 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
     )
     if sim_tts_atten_db > 0.0:
         raise ValueError(f'simultaneous_tts_atten_db は 0.0 以下で指定してください: {sim_tts_atten_db}')
+    master_reverb_spec = plan.get('reverb')
+    master_reverb_cfg = parse_reverb_spec(master_reverb_spec) if master_reverb_spec is not None else None
     utterances = plan.get('utterances', [])
     if not utterances:
         raise ValueError('utterances が空です')
@@ -1083,30 +1370,69 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
     seg_zip_rel = plan.get('segments_zip')
     zf = zipfile.ZipFile((base_dir / seg_zip_rel).resolve(), 'r') if seg_zip_rel else None
 
-    def load_audio_source(spec_path: str, from_zip: bool = False) -> tuple[array, array, str]:
+    def load_audio_source(
+        spec_path: str,
+        from_zip: bool = False,
+        *,
+        trim_start_ms: int | None = None,
+        trim_end_ms: int | None = None,
+        max_duration_s: float | None = None,
+        skip_resample: bool = False,
+    ) -> tuple[array, array, int, str]:
+        start_sec = max(0.0, trim_start_ms / 1000.0) if trim_start_ms is not None else None
+        end_sec = max(0.0, trim_end_ms / 1000.0) if trim_end_ms is not None else None
+        if max_duration_s is not None and max_duration_s > 0.0:
+            cap_end = (start_sec or 0.0) + max_duration_s
+            end_sec = min(end_sec, cap_end) if end_sec is not None else cap_end
+        if start_sec is not None and end_sec is not None and end_sec <= start_sec:
+            return array('f'), array('f'), sr, f'{sr}Hz 2ch empty'
+
         if from_zip and zf is not None:
-            src_sr, _, l_arr, r_arr, desc = read_wav_bytes(zf.read(spec_path), spec_path)
-        else:
-            p = Path(spec_path).expanduser()
-            if not p.is_absolute():
-                p = (base_dir / p).resolve()
-            src_sr, _, l_arr, r_arr, desc = read_wav_file(p)
-        if src_sr != sr:
+            src_sr, _, l_arr, r_arr, desc = read_wav_bytes(
+                zf.read(spec_path), spec_path, start_sec=start_sec, end_sec=end_sec
+            )
+            if src_sr != sr and not skip_resample:
+                l_arr = resample_channel(l_arr, src_sr, sr)
+                r_arr = resample_channel(r_arr, src_sr, sr)
+                desc += f' -> {sr}Hz'
+                return l_arr, r_arr, sr, desc
+            return l_arr, r_arr, src_sr, desc
+
+        p = Path(spec_path).expanduser()
+        if not p.is_absolute():
+            p = (base_dir / p).resolve()
+        if not skip_resample and use_ffmpeg:
+            with p.open('rb') as fh:
+                fmt_tag, ch, src_sr, bits, _, _ = _parse_wav_header_from_stream(fh, str(p))
+            if src_sr != sr:
+                ff = _load_resampled_via_ffmpeg(p, sr, start_sec=start_sec, end_sec=end_sec)
+                if ff is not None:
+                    fmt_name = '32bit-float' if (fmt_tag == 3 and bits == 32) else f'{bits}bit-PCM'
+                    return ff[0], ff[1], sr, f'{src_sr}Hz {ch}ch {fmt_name} -> {sr}Hz (ffmpeg)'
+        src_sr, _, l_arr, r_arr, desc = read_wav_file(p, start_sec=start_sec, end_sec=end_sec)
+        if src_sr != sr and not skip_resample:
             l_arr = resample_channel(l_arr, src_sr, sr)
             r_arr = resample_channel(r_arr, src_sr, sr)
             desc += f' -> {sr}Hz'
-        return l_arr, r_arr, desc
+            return l_arr, r_arr, sr, desc
+        if src_sr != sr and skip_resample:
+            desc += f' (dry-run native {src_sr}Hz -> {sr}Hz)'
+        return l_arr, r_arr, src_sr, desc
 
     try:
         # 1. Load all TTS utterances and measure overall TTS active RMS
         loaded_utts = []
         all_tts_rms_vals = []
         for u in utterances:
-            l_arr, r_arr, desc = load_audio_source(u['file'], from_zip=(zf is not None and not Path(u['file']).is_absolute()))
-            stats = measure_levels(l_arr, r_arr, sr)
+            l_arr, r_arr, u_sr, desc = load_audio_source(
+                u['file'],
+                from_zip=(zf is not None and not Path(u['file']).is_absolute()),
+                skip_resample=dry_run,
+            )
+            stats = measure_levels(l_arr, r_arr, u_sr)
             if stats['active_rms_db'] > -90.0:
                 all_tts_rms_vals.append(stats['active_rms_db'])
-            loaded_utts.append((u, l_arr, r_arr, stats, desc))
+            loaded_utts.append((u, l_arr, r_arr, u_sr, stats, desc))
 
         avg_tts_rms = sum(all_tts_rms_vals) / len(all_tts_rms_vals) if all_tts_rms_vals else target_tts_rms
         tts_gain_db = float(explicit_tts_gain) if explicit_tts_gain is not None else round(target_tts_rms - avg_tts_rms, 2)
@@ -1122,9 +1448,10 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
         se_reports = []
         mix_warnings: list[str] = []
         utt_positions: dict[str, str | dict] = {}
+        utt_reverbs: dict[str, str | dict] = {}
         overlap_reports: list[dict[str, object]] = []
 
-        for idx, (u, l_arr, r_arr, _, _) in enumerate(loaded_utts):
+        for idx, (u, l_arr, r_arr, u_sr, _, _) in enumerate(loaded_utts):
             uid = u['id']
             u_gain_offset_db = (
                 _coerce_finite_float(u['gain_offset_db'], f'{uid}.gain_offset_db')
@@ -1162,7 +1489,19 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
             if not dry_run and len(l_arr) > 0:
                 apply_fade(l_arr, r_arr, sr, 5, 5)
 
-            end_frame = start_frame + len(l_arr)
+            utt_len_at_sr = len(l_arr) if u_sr == sr else int(round(len(l_arr) * sr / u_sr))
+            end_frame = start_frame + utt_len_at_sr
+
+            # Optional per-utterance reverb override (e.g. room -> bath scene transition)
+            u_rev_spec = u.get('reverb')
+            if u_rev_spec is not None:
+                parsed_u_rev = parse_reverb_spec(u_rev_spec)
+                utt_reverbs[uid] = u_rev_spec
+                if not dry_run and not _is_noop_reverb(parsed_u_rev):
+                    assert parsed_u_rev is not None
+                    tail_smp = int(round(min(1.5, parsed_u_rev['rt60_s'] * 1.2) * sr))
+                    l_arr, r_arr = apply_short_reverb(l_arr, r_arr, sr, parsed_u_rev, extra_tail_samples=tail_smp)
+
             for prev_id, (p_st, p_en) in utt_spans.items():
                 if start_frame < p_en and end_frame > p_st:
                     overlap_reports.append({
@@ -1173,8 +1512,9 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                     })
             utt_spans[uid] = (start_frame, end_frame)
             speech_regions.append((start_frame, end_frame))
-            timeline_items.append(('tts', uid, start_frame, end_frame, l_arr, r_arr, u_gain_lin))
-            max_audio_end = max(max_audio_end, end_frame)
+            render_end = start_frame + (len(l_arr) if not dry_run else utt_len_at_sr)
+            timeline_items.append(('tts', uid, start_frame, render_end, l_arr, r_arr, u_gain_lin))
+            max_audio_end = max(max_audio_end, render_end)
             local_cursor = end_frame
 
             inserts = u.get('insert_after') or []
@@ -1185,10 +1525,15 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                     post_ms = int(ins.get('post_gap_ms', 250))
                     se_pos = ins.get('position') if 'position' in ins else ins.get('spatial')
                     parsed_se_pos = parse_spatial_spec(se_pos) if se_pos is not None else None
-                    se_l, se_r, se_desc = load_audio_source(ins['wav'], from_zip=False)
-                    se_l, se_r = slice_audio(se_l, se_r, sr, ins.get('trim_start_ms'), ins.get('trim_end_ms'))
+                    se_l, se_r, se_sr, se_desc = load_audio_source(
+                        ins['wav'],
+                        from_zip=False,
+                        trim_start_ms=ins.get('trim_start_ms'),
+                        trim_end_ms=ins.get('trim_end_ms'),
+                        skip_resample=dry_run,
+                    )
                     se_l, se_r, raw_stats, se_stats, hpf_hz, hpf_atten_db, gain_db, capped, warn_msg = _prepare_se_track_levels(
-                        se_l, se_r, sr, ins, cat, target_tts_rms
+                        se_l, se_r, se_sr, ins, cat, target_tts_rms
                     )
                     if not dry_run:
                         apply_fade(se_l, se_r, sr, int(ins.get('fade_in_ms', 30)), int(ins.get('fade_out_ms', 50)))
@@ -1199,9 +1544,10 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                         if parsed_se_pos is not None:
                             se_l, se_r = apply_binaural_spatial(se_l, se_r, sr, parsed_se_pos)
 
+                    se_len_at_sr = len(se_l) if se_sr == sr else int(round(len(se_l) * sr / se_sr))
                     local_cursor += max(0, int(sr * pre_ms / 1000))
                     se_start = local_cursor
-                    se_end = local_cursor + len(se_l)
+                    se_end = local_cursor + se_len_at_sr
                     timeline_items.append(('se', ins['wav'], se_start, se_end, se_l, se_r, 1.0))
                     local_cursor = se_end + max(0, int(sr * post_ms / 1000))
                     max_audio_end = max(max_audio_end, local_cursor)
@@ -1216,7 +1562,7 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                         'source_active_rms_db': se_stats['active_rms_db'],
                         'applied_gain_db': gain_db,
                         'gain_capped': capped,
-                        'duration_seconds': round(len(se_l) / sr, 3),
+                        'duration_seconds': round(se_len_at_sr / sr, 3),
                     }
                     if hpf_hz > 0:
                         se_entry['hpf_attenuation_db'] = hpf_atten_db
@@ -1245,7 +1591,7 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
 
         total_frames = max_audio_end + max(0, int(sr * int(plan.get('trailing_pause_ms', 0)) / 1000))
 
-        # 3. Prepare overlays (ambience / background tracks)
+        # 3. Prepare overlays (ambience / background tracks) — decode only up to needed span length
         overlay_tracks = []
         for ov in plan.get('overlays', []):
             cat = ov.get('category', 'ambience')
@@ -1260,10 +1606,17 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
             if ov_end <= ov_start:
                 raise ValueError(f'overlay 区間が不正です: {start_id} .. {end_id}')
 
-            ov_l, ov_r, ov_desc = load_audio_source(ov['wav'], from_zip=False)
-            ov_l, ov_r = slice_audio(ov_l, ov_r, sr, ov.get('trim_start_ms'), ov.get('trim_end_ms'))
+            needed_span_s = (ov_end - ov_start) / sr + 0.1
+            ov_l, ov_r, ov_sr, ov_desc = load_audio_source(
+                ov['wav'],
+                from_zip=False,
+                trim_start_ms=ov.get('trim_start_ms'),
+                trim_end_ms=ov.get('trim_end_ms'),
+                max_duration_s=needed_span_s,
+                skip_resample=dry_run,
+            )
             ov_l, ov_r, ov_raw_stats, ov_stats, hpf_hz, ov_hpf_atten_db, gain_db, capped, warn_msg = _prepare_se_track_levels(
-                ov_l, ov_r, sr, ov, cat, target_tts_rms
+                ov_l, ov_r, ov_sr, ov, cat, target_tts_rms
             )
             duck_db = float(ov.get('duck_db', -4.0 if cat == 'ambience' else 0.0))
             overlay_tracks.append((ov, ov_start, ov_end, ov_l, ov_r, gain_db, duck_db))
@@ -1304,6 +1657,10 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
             report['warnings'] = mix_warnings
         if utt_positions:
             report['utterance_positions'] = utt_positions
+        if master_reverb_spec is not None:
+            report['reverb'] = master_reverb_spec
+        if utt_reverbs:
+            report['utterance_reverbs'] = utt_reverbs
         if overlap_reports:
             report['utterance_overlaps'] = overlap_reports
             report['simultaneous_tts_atten_db'] = sim_tts_atten_db
@@ -1313,14 +1670,15 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
 
         assert out_path is not None
 
-        # 4. Render master stereo float32 buffer (TTS first, apply simultaneous-speech headroom if overlapping, then SE/overlays)
+        # 4. Render master stereo float32 buffer (TTS first, simultaneous-speech headroom, optional master reverb, then SE/overlays)
         mix_l = array('f', [0.0]) * total_frames
         mix_r = array('f', [0.0]) * total_frames
 
         for kind, _, st, en, l_arr, r_arr, item_g in timeline_items:
             if kind != 'tts' or l_arr is None or r_arr is None:
                 continue
-            for i in range(en - st):
+            lim = min(en - st, total_frames - st)
+            for i in range(lim):
                 mix_l[st + i] += l_arr[i] * item_g
                 mix_r[st + i] += r_arr[i] * item_g
 
@@ -1358,10 +1716,15 @@ def run_mix(plan_path: Path, out_path: Path | None, *, dry_run: bool = False) ->
                     mix_r[idx_f] *= g
                     g += dg
 
+        # Apply optional master TTS reverb (before adding SE/overlays so already-reverberant SE is untouched)
+        if not _is_noop_reverb(master_reverb_cfg) and total_frames > 0:
+            mix_l, mix_r = apply_short_reverb(mix_l, mix_r, sr, master_reverb_cfg)
+
         for kind, _, st, en, l_arr, r_arr, item_g in timeline_items:
             if kind == 'tts' or l_arr is None or r_arr is None:
                 continue
-            for i in range(en - st):
+            lim = min(en - st, total_frames - st)
+            for i in range(lim):
                 mix_l[st + i] += l_arr[i] * item_g
                 mix_r[st + i] += r_arr[i] * item_g
 
@@ -1459,6 +1822,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--plan', type=Path, help='ミキシング計画JSON（mix_plan.json）')
     parser.add_argument('--out', type=Path, help='合成後のステレオWAVの新規出力先')
     parser.add_argument('--dry-run', action='store_true', help='WAVを書き出さず、測定値と適用ゲイン計画のみ表示')
+    parser.add_argument('--no-ffmpeg', action='store_true', help='ffmpeg があっても使用せず標準Pythonのみでリサンプリングする')
     args = parser.parse_args(argv)
 
     if args.inspect:
@@ -1468,7 +1832,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error('--init-plan には --run-dir <CLI出力フォルダー> が必要です')
         return init_plan(args.init_plan, args.run_dir, args.scenario, overwrite=args.overwrite)
     if args.plan:
-        return run_mix(args.plan, args.out, dry_run=args.dry_run)
+        return run_mix(args.plan, args.out, dry_run=args.dry_run, use_ffmpeg=not args.no_ffmpeg)
     parser.error('--inspect / --init-plan / --plan のいずれかを指定してください（--help で詳細表示）')
     return 1
 

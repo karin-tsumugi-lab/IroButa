@@ -636,6 +636,123 @@ class AudioMixTests(unittest.TestCase):
             tail_max = max(abs(ol[k]) for k in range(seam - 20, seam + 20))
             self.assertLess(tail_max, 0.01)
 
+    def test_init_plan_auto_applies_spatial_from_notes(self):
+        self.assertEqual(amix.extract_spatial_from_notes(['[空間] right_close', '[効果音] テスト']), 'right_close')
+        self.assertIsNone(amix.extract_spatial_from_notes(['[空間] unknown_preset']))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / 'run01'
+            run_dir.mkdir()
+            wav_bytes = make_pcm16_wav_bytes(48000, 1, 0.1, 440.0, 0.3)
+            with zipfile.ZipFile(run_dir / 'segments.zip', 'w') as zf:
+                zf.writestr('audio/t0010_p01_aaaa_bbbb.wav', wav_bytes)
+                zf.writestr('audio/t0010_p02_cccc_dddd.wav', wav_bytes)
+                zf.writestr('audio/t0020_eeee_ffff.wav', wav_bytes)
+            (run_dir / 'plan.json').write_text(json.dumps({
+                'requests': [
+                    {'id': 't0010_p01', 'segment_id': 't0010', 'part_index': 1, 'part_count': 2, 'pause_after_ms': 0},
+                    {'id': 't0010_p02', 'segment_id': 't0010', 'part_index': 2, 'part_count': 2, 'pause_after_ms': 400},
+                    {'id': 't0020', 'segment_id': 't0020', 'part_index': 1, 'part_count': 1, 'pause_after_ms': 280},
+                ],
+                'execution': {'leading_pause_ms': 0, 'trailing_pause_ms': 0},
+            }), encoding='utf-8')
+            sc_path = root / 'scenario.json'
+            sc_path.write_text(json.dumps({
+                'schema': 'IrobutaSchemaV5.0',
+                'segments': [
+                    {'id': 't0010', 'notes': ['[空間] right_close', '[効果音] テスト']},
+                    {'id': 't0020', 'notes': ['[空間] invalid_name']},
+                ],
+            }), encoding='utf-8')
+            plan_out = root / 'mix_plan.json'
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = amix.init_plan(plan_out, run_dir, sc_path)
+            self.assertEqual(rc, 0)
+            self.assertIn('2 spatial positions auto-applied', buf.getvalue())
+            doc = json.loads(plan_out.read_text(encoding='utf-8'))
+            self.assertEqual(doc['utterances'][0].get('position'), 'right_close')
+            self.assertEqual(doc['utterances'][1].get('position'), 'right_close')
+            self.assertNotIn('position', doc['utterances'][2])
+
+    def test_partial_wav_read_and_fast_dry_run_for_44k_se(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tts_wav = root / 'tts.wav'
+            se_44k = root / 'se44k.wav'
+            tts_wav.write_bytes(make_pcm16_wav_bytes(48000, 1, 0.3, 440.0, 0.3))
+            se_44k.write_bytes(make_pcm16_wav_bytes(44100, 2, 2.0, 660.0, 0.25))
+
+            sr, ch, pl, pr, _ = amix.read_wav_file(se_44k, start_sec=0.5, end_sec=1.0)
+            self.assertEqual(sr, 44100)
+            self.assertEqual(ch, 2)
+            self.assertAlmostEqual(len(pl) / sr, 0.5, places=2)
+
+            plan = root / 'plan.json'
+            plan.write_text(json.dumps({
+                'utterances': [
+                    {
+                        'id': 't1',
+                        'file': 'tts.wav',
+                        'insert_after': [
+                            {'wav': 'se44k.wav', 'category': 'action', 'trim_start_ms': 400, 'trim_end_ms': 900},
+                        ],
+                    }
+                ],
+                'overlays': [
+                    {'wav': 'se44k.wav', 'category': 'ambience', 'start_id': 't1', 'end_id': 't1'},
+                ],
+            }), encoding='utf-8')
+            dry_buf = io.StringIO()
+            with redirect_stdout(dry_buf):
+                rc_dry = amix.run_mix(plan, None, dry_run=True, use_ffmpeg=False)
+            self.assertEqual(rc_dry, 0)
+            rep_dry = json.loads(dry_buf.getvalue())
+            self.assertIn('dry-run native 44100Hz', rep_dry['tracks'][0]['format'])
+
+            out_wav = root / 'mixed.wav'
+            mix_buf = io.StringIO()
+            with redirect_stdout(mix_buf):
+                rc_mix = amix.run_mix(plan, out_wav, dry_run=False, use_ffmpeg=False)
+            self.assertEqual(rc_mix, 0)
+            rep_mix = json.loads(mix_buf.getvalue().splitlines()[0] if False else mix_buf.getvalue().rsplit('\nMIX_READY', 1)[0])
+            self.assertAlmostEqual(rep_dry['total_duration_seconds'], rep_mix['total_duration_seconds'], places=2)
+
+    def test_short_reverb_presets_validation_and_bath_tail(self):
+        for name in amix.REVERB_PRESETS:
+            once = amix.parse_reverb_spec(name)
+            self.assertEqual(once, amix.parse_reverb_spec(once))
+        with self.assertRaises(ValueError):
+            amix.parse_reverb_spec('unknown_reverb')
+        with self.assertRaises(ValueError):
+            amix.parse_reverb_spec({'preset': 'bath', 'wet': 0.9})
+        with self.assertRaises(ValueError):
+            amix.parse_reverb_spec({'bad_key': 1})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sr = 48000
+            tts_wav = root / 'burst.wav'
+            tts_wav.write_bytes(make_pcm16_wav_bytes(sr, 1, 0.2, 500.0, 0.4))
+            plan = root / 'rev_plan.json'
+            plan.write_text(json.dumps({
+                'reverb': 'bath',
+                'trailing_pause_ms': 600,
+                'utterances': [{'id': 't1', 'file': 'burst.wav'}],
+            }), encoding='utf-8')
+            dry_buf = io.StringIO()
+            with redirect_stdout(dry_buf):
+                self.assertEqual(amix.run_mix(plan, None, dry_run=True), 0)
+            self.assertEqual(json.loads(dry_buf.getvalue())['reverb'], 'bath')
+
+            out_wav = root / 'bath_out.wav'
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(amix.run_mix(plan, out_wav, dry_run=False), 0)
+            _, _, ol, or_, _ = amix.read_wav_file(out_wav)
+            # In the trailing silence (0.25s..0.45s), bath reverb must produce audible decaying tail
+            tail_rms = math.sqrt(sum(ol[i] * ol[i] for i in range(int(sr * 0.25), int(sr * 0.45))) / int(sr * 0.20))
+            self.assertGreater(tail_rms, 0.002)
+
 
 if __name__ == '__main__':
     unittest.main()

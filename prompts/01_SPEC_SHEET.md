@@ -115,8 +115,8 @@
 | `tts_parts` | 任意 | list[string] | 2個以上の非空文字列。連結が `tts_text` と完全一致し、タグ/書記素を切断しない分割配列 |
 | `style` | 任意 | string | その発話固有の演技・話し方指示（話者の `default_style` の後に `\n` 連結） |
 | `continuation` | 任意 | boolean | `true` の場合、直前の同一話者発話を `Preceding Audio` として継続生成（4節参照） |
-| `pause_after_ms` | 任意 | int (0..10000) | この発話・区切り直後の無音時間（ミリ秒） |
-| `segment_type` | 任意 | `"speech"` \| `"separator"` | 既定 `"speech"`。`"separator"` は読み上げない区切り |
+| `pause_after_ms` | 任意 | int (0..10000) | この発話・区切り直後の無音時間（ミリ秒）。見出し・トラック区切り目的の `separator` は `pause_after_ms` を省略すれば直前発話の `pause_after_ms` と競合せず `W_PAUSE_CONFLICT` 警告は出ません |
+| `segment_type` | 任意 | `"speech"` \| `"separator"` | 既定 `"speech"`。`"separator"` は読み上げない区切り（見出し区切り専用で無音を変えたくない場合は `pause_after_ms` を省略） |
 | `text_format` | 任意 | `"none"` \| `"aozora"` \| `"narou"` \| `"kakuyomu"` \| `"pixiv"` | 原文 `text` のルビ記法形式 |
 | `added_ruby` | 任意 | list[object] | AI・編集者が補った追加ルビ配列（5節参照） |
 | `notes` | 任意 | list[string] | 人間・ミキサー向けメモ（`"[空間] right_close"`, `"[効果音] ..."` 等。TTS非送信） |

@@ -74,7 +74,7 @@ python3 audio_mix/irodori_mix.py --inspect sfx/ear_r.wav --inspect-chunk-sec 2
 
 ### 手順2：CLI生成結果からミキシング計画のひな形（`mix_plan.json`）を作る
 
-IroButa CLI の出力フォルダー（`works/my_book/run01`）には `plan.json` と `segments.zip` が必要です。このフォルダーと `IrobutaSchemaV5.0` シナリオJSONを渡すと、発話順・`pause_after_ms`・`notes` メモを転記した `mix_plan.json` のひな形が生成されます（複数片 `tts_parts` がある発話では末尾片に `notes` を転記します）。
+IroButa CLI の出力フォルダー（`works/my_book/run01`）には `plan.json` と `segments.zip` が必要です。このフォルダーと `IrobutaSchemaV5.0` シナリオJSONを渡すと、発話順・`pause_after_ms`・`notes` メモを転記した `mix_plan.json` のひな形が生成されます（複数片 `tts_parts` がある発話では末尾片に `notes` を転記します）。また、`notes` 内に `[空間] right_close` などの有効な空間プリセット記述がある場合は、`position` フィールドへ自動で反映されます。
 
 ```bash
 python3 audio_mix/irodori_mix.py \
@@ -131,8 +131,10 @@ python3 audio_mix/irodori_mix.py \
 ```
 
 - `category` は `"action"` / `"foley"` / `"ambience"` / `"distant"` から選びます（さらに微調整したい場合は `"gain_offset_db": -2.0` のように相対補正を足せます）。
-- 長い素材の一部分だけ使いたい場合は `"trim_start_ms": 1000, "trim_end_ms": 3500` を指定できます。
+- 長い素材の一部分だけ使いたい場合は `"trim_start_ms": 1000, "trim_end_ms": 3500` を指定できます（必要な区間のみデコード・リサンプリングされるため長尺素材でも高速です）。
 - `insert_after` に効果音を指定した発話では、既存の `pause_after_ms` を効果音とその前後の間で置き換えます。間の長さは `pre_gap_ms` と `post_gap_ms` で調整してください。
+- **空間リバーブ（任意・浴室／室内馴染ませ用）**: 浴室 SE など反響のある環境音とドライな TTS 音声を馴染ませたい場合、トップレベルまたは発話ごとに `"reverb": "bath"`（選択肢：`"none"` / `"room"` / `"bath"` / `"hall"`、または `{"preset": "bath", "wet": 0.14, "rt60_s": 0.50, "damping_hz": 6000, "pre_delay_ms": 10}`）を指定すると、TTS 音声にのみ軽量なショートリバーブを薄く掛けられます（SE には掛かりません）。
+- **リサンプリング高速化**: 44.1 kHz / 96 kHz 等の外部 SE は、`--dry-run` 時は元サンプリングレートのまま高速計測し、本番書き出し時は必要な尺のみ読み込みます。環境に `ffmpeg` がある場合は自動で外部リサンプリングを使用します（標準 Python のみに固定したい場合は `--no-ffmpeg` を指定）。
 
 ### 手順4：`--dry-run` で確認し、ミキシング済みWAVを書き出す
 
