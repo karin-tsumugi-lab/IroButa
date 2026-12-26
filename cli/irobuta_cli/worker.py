@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import copy
 import inspect
+import math
 import os
 import subprocess
 import sys
@@ -15,6 +16,60 @@ from .jobs import assembly, generate
 from .planner import build_plan, load_json, plan_signature, project_document
 from .ruby_bridge import apply_ruby_to_scenario
 from .ruby_core import DEFAULT_RUBY_THRESHOLD, DEFAULT_SINGLE_TOKEN_THRESHOLD
+
+OUTPUT_HEADROOM_DB = -3.0
+OUTPUT_PEAK_CEILING_DB = -1.0
+
+
+def apply_output_headroom(
+    audio: Any,
+    *,
+    headroom_db: float = OUTPUT_HEADROOM_DB,
+    ceiling_db: float = OUTPUT_PEAK_CEILING_DB,
+) -> tuple[Any, dict[str, float]]:
+    """Apply fixed headroom attenuation and linear peak ceiling protection before PCM_16 write.
+
+    Works with NumPy float arrays (Colab runtime) and plain Python sequences (host unit tests).
+    """
+    headroom_lin = 10.0 ** (headroom_db / 20.0)
+    ceiling_lin = 10.0 ** (ceiling_db / 20.0)
+    is_numpy = hasattr(audio, "dtype") and hasattr(audio, "size")
+    if is_numpy:
+        if not audio.size:
+            return audio, {
+                "raw_peak": 0.0,
+                "raw_peak_db": -99.9,
+                "applied_gain_db": headroom_db,
+                "output_peak_db": -99.9,
+            }
+        raw_peak = float(abs(audio).max())
+    else:
+        if not audio:
+            return audio, {
+                "raw_peak": 0.0,
+                "raw_peak_db": -99.9,
+                "applied_gain_db": headroom_db,
+                "output_peak_db": -99.9,
+            }
+        raw_peak = float(max(abs(v) for v in audio))
+
+    gain = headroom_lin
+    if raw_peak * gain > ceiling_lin and raw_peak > 0.0:
+        gain = ceiling_lin / raw_peak
+    out_peak = raw_peak * gain
+    raw_peak_db = 20.0 * math.log10(raw_peak) if raw_peak > 1e-12 else -99.9
+    out_peak_db = 20.0 * math.log10(out_peak) if out_peak > 1e-12 else -99.9
+    applied_gain_db = 20.0 * math.log10(gain) if gain > 1e-12 else -99.9
+    if is_numpy:
+        scaled = audio * audio.dtype.type(gain)
+    else:
+        scaled = [float(v) * gain for v in audio]
+    return scaled, {
+        "raw_peak": round(raw_peak, 6),
+        "raw_peak_db": round(raw_peak_db, 2),
+        "applied_gain_db": round(applied_gain_db, 2),
+        "output_peak_db": round(out_peak_db, 2),
+    }
 
 
 def _resolve_ruby_plan(
@@ -332,6 +387,7 @@ def runtime_infer(model: str, runtimes: dict[str, Any]):
         audio = result.audios[0].detach().cpu().float().view(-1).numpy()
         if not audio.size or not np.isfinite(audio).all():
             raise RuntimeError("空または非有限値の音声が生成されました")
+        audio, _ = apply_output_headroom(audio)
         sf.write(str(destination), audio, int(result.sample_rate), subtype="PCM_16")
 
     infer.get_ruby_scorer = get_ruby_scorer

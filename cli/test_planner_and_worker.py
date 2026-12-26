@@ -356,6 +356,28 @@ class PlannerAndWorkerTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in plan["requests"]], ["t0001"])
         self.assertEqual(plan["voices"], {})
 
+    def test_apply_output_headroom_prevents_clipping_and_preserves_linear_scaling(self):
+        from irobuta_cli.worker import apply_output_headroom
+
+        # Normal peak (0.90): fixed -3.0 dB attenuation (~-3.92 dBFS), no extra ceiling clamp
+        scaled_norm, info_norm = apply_output_headroom([0.0, 0.45, -0.90])
+        self.assertAlmostEqual(info_norm["applied_gain_db"], -3.0, places=2)
+        self.assertAlmostEqual(max(abs(v) for v in scaled_norm), 0.90 * (10.0 ** (-3.0 / 20.0)), places=5)
+        self.assertLess(info_norm["output_peak_db"], -3.5)
+
+        # Typical v5 SilentCipher slight overshoot (1.0015): fixed -3.0 dB brings it to -2.99 dBFS with no extra clamp
+        scaled_v5, info_v5 = apply_output_headroom([0.0, 1.0015, -0.5])
+        self.assertAlmostEqual(info_v5["applied_gain_db"], -3.0, places=2)
+        self.assertLess(max(abs(v) for v in scaled_v5), 0.72)
+
+        # Severe overshooting float32 peak (1.45, +3.23 dBFS): additional linear scaling clamps peak cleanly to -1.0 dBFS
+        scaled_hot, info_hot = apply_output_headroom([0.0, 0.725, -1.45])
+        self.assertAlmostEqual(info_hot["raw_peak"], 1.45, places=4)
+        self.assertAlmostEqual(info_hot["output_peak_db"], -1.0, places=2)
+        self.assertAlmostEqual(max(abs(v) for v in scaled_hot), 10.0 ** (-1.0 / 20.0), places=5)
+        # Linear ratio between samples must remain exact (no nonlinear distortion)
+        self.assertAlmostEqual(abs(scaled_hot[2] / scaled_hot[1]), 2.0, places=5)
+
 
 if __name__ == "__main__":
     unittest.main()
